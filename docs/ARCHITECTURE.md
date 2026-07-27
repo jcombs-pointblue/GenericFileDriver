@@ -59,5 +59,5 @@ Execute add/modify/instance → query-back missing attrs → encode into rolled 
 | Config allowlist | PR1 + publisher GCVs (PR2) |
 | Publisher loop | **Done (PR2)** — discover, stability, copy-claim, CSV/JSONL/JSON-array |
 | Subscriber execute | **Done (PR3)** — add/modify/instance, query-back, CSV/JSON encode, roll |
-| Image pipeline | Planned PR4 |
+| Image pipeline | **Done (PR4)** — budgets, resize, JPEG/PNG encode, publisher format=image |
 | Designer packages | Planned PR5 |

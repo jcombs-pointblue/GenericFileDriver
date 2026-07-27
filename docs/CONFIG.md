@@ -44,16 +44,27 @@ Parameters are DirXML init parameters (Designer GCVs). Aliases only — not Java
 | `csv.hasHeader` | `true` | First row is header |
 | `csv.skipEmptyLines` | `true` | Skip blank lines |
 
-### Image
+## Image publisher (implemented PR4)
 
-| Parameter | Intent |
-|-----------|--------|
-| `image.maxInputBytes` | Reject larger inputs |
-| `image.maxPixels` | Decode guard |
-| `image.resizeMode` | `NONE` \| `MAX_EDGE` \| `BOX` |
-| `image.maxEdge` / `image.width` / `image.height` | Resize targets |
-| `image.outputFormat` | `jpeg` \| `png` \| `keep` |
-| `image.maxOutputBytes` | Encode budget |
+Set `pub.format=image`. Default sensitive attrs: `content,contentBase64,imageBytes`.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `image.maxInputBytes` | `20000000` | Reject larger files (0 = off) |
+| `image.maxPixels` | `40000000` | Reject larger decoded dimensions (0 = off) |
+| `image.resizeMode` | `MAX_EDGE` | `NONE` \| `MAX_EDGE` \| `BOX` |
+| `image.maxEdge` | `96` | Longest edge for `MAX_EDGE` |
+| `image.width` / `image.height` | `96` | Target for `BOX` (may distort) |
+| `image.outputFormat` | `jpeg` | `jpeg` \| `png` \| `keep` |
+| `image.maxOutputBytes` | `100000` | Encode budget; JPEG quality ladder (0 = off) |
+| `image.jpegQuality` | `0.85` | Initial JPEG quality (0.05–1.0) |
+| `image.failOnDecodeError` | `true` | Fail claim on decode errors |
+
+### Standard image fields
+
+`content` (binary), `contentBase64`, `mediaType`, `width`, `height`, `sourceWidth`, `sourceHeight`, `sourceFormat`, `outputFormat`, `fileName`, `fileSize`
+
+Schema aliases: `imageBytes`→base64, `imageWidth`/`imageHeight`, `srcWidth`/`srcHeight`, `srcFormat`, `imageFormat`.
 
 ## Subscriber (implemented PR3)
 

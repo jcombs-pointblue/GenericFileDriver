@@ -19,6 +19,7 @@ import com.pointblue.idm.genfile.association.TemplateAssociationResolver;
 import com.pointblue.idm.genfile.config.DriverConfig;
 import com.pointblue.idm.genfile.config.PublisherFormat;
 import com.pointblue.idm.genfile.format.csv.CsvRecordDecoder;
+import com.pointblue.idm.genfile.format.image.ImageRecordDecoder;
 import com.pointblue.idm.genfile.format.json.JsonArrayRecordDecoder;
 import com.pointblue.idm.genfile.format.json.JsonlRecordDecoder;
 import com.pointblue.idm.genfile.model.Record;
@@ -82,11 +83,6 @@ public final class PublisherChannel implements PublicationShim {
             trace.trace("publisher start skipped (disabled)", 1);
             return StatusDocs.success("Publisher disabled");
         }
-        if (settings.format() == PublisherFormat.IMAGE) {
-            trace.trace("publisher image format not implemented until PR4", 0);
-            return StatusDocs.fatal("pub.format=image is not implemented in this build (see PR4)", null, null);
-        }
-
         FileDiscoverer discoverer = new GlobFileDiscoverer(settings.filePattern(), settings.patternIsRegex());
         SizeMtimeStabilityChecker stability = new SizeMtimeStabilityChecker(settings.stabilityPolls());
         ClaimStrategy claimStrategy = new CopyClaimStrategy(
@@ -239,6 +235,8 @@ public final class PublisherChannel implements PublicationShim {
                 return new JsonlRecordDecoder(settings.charset(), true);
             case JSON_ARRAY:
                 return new JsonArrayRecordDecoder();
+            case IMAGE:
+                return new ImageRecordDecoder(settings.imageSettings());
             default:
                 throw new IllegalStateException("Unsupported publisher format: " + settings.format());
         }

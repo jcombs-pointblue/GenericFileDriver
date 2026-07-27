@@ -10,7 +10,7 @@ Reimagined NetIQ Identity Manager file driver: **CSV**, **JSON**, and **images**
 | **JDK** | **11 only** (`--release 11`) for eDirectory / remote loader compatibility |
 | **1.x line** | Branch `master` — upstream-compatible Java 11 port of v1.2 |
 
-> **PR2–PR3 complete:** publisher + subscriber cores (CSV/JSON). Image pipeline still PR4.
+> **PR2–PR4 complete:** publisher + subscriber (CSV/JSON) + **image pipeline**.
 
 ## Why v2
 
@@ -47,7 +47,7 @@ mvn clean package
 | **1** | Skeleton |
 | **2** | Publisher core (**done**) |
 | **3** | Subscriber core (**done**) |
-| **4** | Image pipeline |
+| **4** | Image pipeline (**done**) |
 | **5** | Hardening, Designer packages, 2.0.0 release |
 
 ## 1.x vs 2.x

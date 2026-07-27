@@ -10,6 +10,7 @@
 package com.pointblue.idm.genfile.publisher;
 
 import com.pointblue.idm.genfile.config.PublisherFormat;
+import com.pointblue.idm.genfile.format.image.ImageSettings;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -53,6 +54,7 @@ public final class PublisherSettings {
     private final String sourceDnTemplate;
     private final String objectClass;
     private final List<String> schemaFields;
+    private final ImageSettings imageSettings;
 
     private PublisherSettings(Builder b) {
         this.format = b.format;
@@ -81,6 +83,7 @@ public final class PublisherSettings {
         this.sourceDnTemplate = b.sourceDnTemplate;
         this.objectClass = b.objectClass;
         this.schemaFields = Collections.unmodifiableList(new ArrayList<>(b.schemaFields));
+        this.imageSettings = b.imageSettings;
     }
 
     public PublisherFormat format() { return format; }
@@ -109,6 +112,7 @@ public final class PublisherSettings {
     public String sourceDnTemplate() { return sourceDnTemplate; }
     public String objectClass() { return objectClass; }
     public List<String> schemaFields() { return schemaFields; }
+    public ImageSettings imageSettings() { return imageSettings; }
 
     public static PublisherSettings fromRaw(Map<String, String> raw, PublisherFormat format,
             String objectClass, List<String> schemaFields, String associationTemplate, String sourceDnTemplate) {
@@ -118,6 +122,7 @@ public final class PublisherSettings {
         b.schemaFields = schemaFields;
         b.associationTemplate = associationTemplate == null ? "" : associationTemplate;
         b.sourceDnTemplate = sourceDnTemplate == null ? "" : sourceDnTemplate;
+        b.imageSettings = ImageSettings.fromRaw(raw);
 
         b.sourceDir = path(raw, "pub.sourceDir", "/var/tmp/genfile2/in");
         b.workDir = path(raw, "pub.workDir", "/var/tmp/genfile2/work");
@@ -137,8 +142,10 @@ public final class PublisherSettings {
         b.heartbeatMinutes = Math.max(0, intVal(raw, "pub.heartbeatMinutes", 0));
         b.maxRetries = Math.max(0, intVal(raw, "pub.maxRetries", 3));
         b.retryBackoffMs = Math.max(100L, longVal(raw, "pub.retryBackoffMs", 5000L));
-        b.metaData = splitCsv(str(raw, "pub.metaData", "fileName,recordNumber"));
-        b.sensitiveAttributes = new LinkedHashSet<>(splitCsv(str(raw, "pub.sensitiveAttributes", "")));
+        String defaultMeta = format == PublisherFormat.IMAGE ? "fileName,fileSize" : "fileName,recordNumber";
+        b.metaData = splitCsv(str(raw, "pub.metaData", defaultMeta));
+        String defaultSensitive = format == PublisherFormat.IMAGE ? "content,contentBase64,imageBytes" : "";
+        b.sensitiveAttributes = new LinkedHashSet<>(splitCsv(str(raw, "pub.sensitiveAttributes", defaultSensitive)));
         b.charset = charset(str(raw, "pub.encoding", "UTF-8"));
         String sep = str(raw, "csv.separator", ",");
         if ("{tab}".equalsIgnoreCase(sep)) {
@@ -235,11 +242,13 @@ public final class PublisherSettings {
         String sourceDnTemplate = "";
         String objectClass = "User";
         List<String> schemaFields = new ArrayList<>();
+        ImageSettings imageSettings = ImageSettings.fromRaw(Collections.emptyMap());
 
         PublisherSettings build() {
             Objects.requireNonNull(format);
             Objects.requireNonNull(sourceDir);
             Objects.requireNonNull(workDir);
+            Objects.requireNonNull(imageSettings);
             return new PublisherSettings(this);
         }
     }
