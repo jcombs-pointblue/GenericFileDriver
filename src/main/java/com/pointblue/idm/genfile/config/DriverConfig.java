@@ -167,6 +167,16 @@ public final class DriverConfig {
         put(map, "csv.separator", ",", com.novell.nds.dirxml.driver.xds.DataType.STRING);
         put(map, "csv.hasHeader", "true", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
         put(map, "csv.skipEmptyLines", "true", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
+        put(map, "csv.writeHeader", "true", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
+        // Subscriber (PR3)
+        put(map, "sub.workDir", "/var/tmp/genfile2/sub-work", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.destDir", "/var/tmp/genfile2/out", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.localCopyDir", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.fileNamePattern", "out-${timestamp}.csv", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.encoding", "UTF-8", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.roll.maxRecords", "100", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "sub.roll.maxAgeSeconds", "0", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "sub.roll.idleSeconds", "0", com.novell.nds.dirxml.driver.xds.DataType.INT);
         return map;
     }
 

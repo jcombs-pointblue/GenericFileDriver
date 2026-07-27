@@ -55,14 +55,16 @@ Parameters are DirXML init parameters (Designer GCVs). Aliases only — not Java
 | `image.outputFormat` | `jpeg` \| `png` \| `keep` |
 | `image.maxOutputBytes` | Encode budget |
 
-### Subscriber
+## Subscriber (implemented PR3)
 
-| Parameter | Intent |
-|-----------|--------|
-| `sub.workDir` | Open files here |
-| `sub.destDir` | Final location after close |
-| `sub.localCopyDir` | Optional second copy |
-| `sub.roll.maxRecords` | Roll after N records (0 = off) |
-| `sub.roll.maxAgeSeconds` | Roll by age |
-| `sub.roll.idleSeconds` | Roll after idle |
-| `sub.fileNamePattern` | Output name pattern |
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `sub.workDir` | `/var/tmp/genfile2/sub-work` | Open/write location |
+| `sub.destDir` | `/var/tmp/genfile2/out` | Final location after close |
+| `sub.localCopyDir` | _(empty)_ | Optional second copy of closed files |
+| `sub.fileNamePattern` | `out-${timestamp}.csv` | `${timestamp}`, `${uuid}`, `${field.x}` |
+| `sub.encoding` | `UTF-8` | Output charset |
+| `sub.roll.maxRecords` | `100` | Close after N records (0 = off) |
+| `sub.roll.maxAgeSeconds` | `0` | Close by age (0 = off) |
+| `sub.roll.idleSeconds` | `0` | Close after idle (0 = off) |
+| `csv.writeHeader` | `true` | Write header row on new CSV files |
