@@ -4,25 +4,24 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>info.vancauwenberge</groupId>
-  <artifactId>genfile-driver-shim</artifactId>
+  <groupId>com.pointblue.idm</groupId>
+  <artifactId>genfile-driver</artifactId>
   <version>2.0.0-SNAPSHOT</version>
   <packaging>jar</packaging>
-  <name>Generic File Driver Shim</name>
+  <name>Generic File Driver 2</name>
   <description>
-    NetIQ Identity Manager Generic File Driver shim (Stefaan Van Cauwenberge),
-    modernized to compile and run on Java 11 without intentional functional changes.
+    GenFile 2 — reimagined NetIQ IDM file driver (CSV, JSON, images).
+    Java 11 bytecode for eDirectory / remote loader compatibility.
+    Inspired by Stefaan Van Cauwenberge's Generic File Driver (MPL-2.0).
   </description>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>11</maven.compiler.release>
-    <!-- Optional: override to point at local IDM API jars -->
     <idm.lib.dir>${project.basedir}/lib/provided</idm.lib.dir>
   </properties>
 
   <dependencies>
-    <!-- NetIQ / Novell DirXML APIs (provided by eDirectory / remote loader at runtime) -->
     <dependency>
       <groupId>com.novell.nds.dirxml</groupId>
       <artifactId>dirxml</artifactId>
@@ -65,52 +64,11 @@
       <scope>system</scope>
       <systemPath>${idm.lib.dir}/CommonDriverShim.jar</systemPath>
     </dependency>
-    <!-- IDM-bundled Rhino (com.novell.soa.script.mozilla.javascript) -->
-    <dependency>
-      <groupId>com.novell.soa.script</groupId>
-      <artifactId>js</artifactId>
-      <version>provided</version>
-      <scope>system</scope>
-      <systemPath>${idm.lib.dir}/js.jar</systemPath>
-    </dependency>
 
-    <!-- Optional: XLS reader/writer (Apache POI HSSF). Deploy with shim if XLS is used. -->
-    <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi</artifactId>
-      <version>3.17</version>
-      <optional>true</optional>
-    </dependency>
-
-    <!-- Optional: Quartz cron file-close on subscriber (shipped in GenFileDriver_1_2/lib) -->
-    <dependency>
-      <groupId>org.quartz-scheduler</groupId>
-      <artifactId>quartz</artifactId>
-      <version>2.2.1</version>
-      <scope>system</scope>
-      <systemPath>${idm.lib.dir}/quartz-2.2.1.jar</systemPath>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <version>1.7.5</version>
-      <scope>system</scope>
-      <systemPath>${idm.lib.dir}/slf4j-api-1.7.5.jar</systemPath>
-      <optional>true</optional>
-    </dependency>
-
-    <!-- Upstream Eclipse tests (JUnit 4 + Mockito) -->
     <dependency>
       <groupId>junit</groupId>
       <artifactId>junit</artifactId>
       <version>4.13.2</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.mockito</groupId>
-      <artifactId>mockito-all</artifactId>
-      <version>1.10.19</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -124,12 +82,8 @@
         <configuration>
           <release>11</release>
           <encoding>UTF-8</encoding>
-          <compilerArgs>
-            <arg>-Xlint:none</arg>
-          </compilerArgs>
         </configuration>
       </plugin>
-
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
@@ -137,14 +91,19 @@
         <configuration>
           <archive>
             <manifestEntries>
-              <Implementation-Title>Generic File Driver</Implementation-Title>
+              <Implementation-Title>Generic File Driver 2</Implementation-Title>
               <Implementation-Version>${project.version}</Implementation-Version>
-              <Implementation-Vendor>VanCauwenberge.info</Implementation-Vendor>
-              <Built-Date>${maven.build.timestamp}</Built-Date>
+              <Implementation-Vendor>Point Blue</Implementation-Vendor>
+              <Driver-Shim-Class>com.pointblue.idm.genfile.GenFileDriverShim</Driver-Shim-Class>
               <Created-By>Java ${maven.compiler.release}</Created-By>
             </manifestEntries>
           </archive>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
       </plugin>
     </plugins>
   </build>

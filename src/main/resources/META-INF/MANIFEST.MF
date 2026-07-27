@@ -1,5 +1,6 @@
 Manifest-Version: 1.0
-Implementation-Vendor: VanCauwenberge.info
-Implementation-Title: Generic File Driver
+Implementation-Title: Generic File Driver 2
 Implementation-Version: 2.0.0-SNAPSHOT
+Implementation-Vendor: Point Blue
+Driver-Shim-Class: com.pointblue.idm.genfile.GenFileDriverShim
 Created-By: Java 11

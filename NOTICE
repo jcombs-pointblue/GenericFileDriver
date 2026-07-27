@@ -1,0 +1,11 @@
+Generic File Driver 2 (GenFile 2)
+================================
+
+This product includes a reimplementation inspired by the Generic File Driver
+originally written by Stefaan Van Cauwenberge, licensed under the Mozilla
+Public License, v. 2.0.
+
+Upstream project: https://github.com/scauwe/Generic-File-Driver-for-IDM
+
+Copyright (c) 2007-2018 Stefaan Van Cauwenberge (original project)
+Copyright (c) 2026 Point Blue and contributors (GenFile 2)
