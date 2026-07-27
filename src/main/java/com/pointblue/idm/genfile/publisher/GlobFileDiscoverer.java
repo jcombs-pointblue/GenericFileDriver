@@ -36,6 +36,7 @@ public final class GlobFileDiscoverer implements FileDiscoverer {
     public List<Path> discover(Path sourceDir) throws IOException {
         Objects.requireNonNull(sourceDir, "sourceDir");
         if (!Files.isDirectory(sourceDir)) {
+            // Missing or non-directory source: treat as empty drop (init creates dirs when enabled).
             return Collections.emptyList();
         }
         if (regex) {

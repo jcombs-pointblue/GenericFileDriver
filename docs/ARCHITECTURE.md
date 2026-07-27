@@ -25,11 +25,13 @@ com.pointblue.idm.genfile
 ├── BuildInfo
 ├── config/          DriverConfig, PublisherFormat, SubscriberFormat
 ├── model/           Record, FieldValue, Schema
-├── publisher/       PublisherChannel (+ loop/claim in later PRs)
-├── subscriber/      SubscriberChannel (+ execute/roll later)
-├── format/          csv, json, image (later PRs)
-├── spi/             extension interfaces (later)
-└── util/            StatusDocs, …
+├── publisher/       PublisherChannel, claim, stability, CommandFactory
+├── subscriber/      SubscriberChannel, OutputFileSession, roll, post-process
+├── format/          csv, json, image
+├── association/     TemplateAssociationResolver
+├── naming/          FileNameGenerator
+├── spi/             discover / decode / encode / claim interfaces
+└── util/            StatusDocs, PathMoves
 ```
 
 ## v2.0 formats
@@ -49,15 +51,18 @@ com.pointblue.idm.genfile
 Discover → stabilize → copy to work → decode → XDS commands → archive source / quarantine.
 
 ### Subscriber
-Execute add/modify/instance → query-back missing attrs → encode into rolled files → dest + optional post-process.
+Execute add/modify/instance → query-back missing attrs → encode into rolled files → dest + optional local copy + optional post-process.
 
 ## Implementation status
 
 | Area | Status |
 |------|--------|
-| DriverShim init/schema/shutdown | Skeleton (PR1) |
-| Config allowlist | PR1 + publisher GCVs (PR2) |
+| DriverShim init/schema/shutdown | Done (PR1) |
+| Config allowlist | PR1–PR4 GCVs |
 | Publisher loop | **Done (PR2)** — discover, stability, copy-claim, CSV/JSONL/JSON-array |
 | Subscriber execute | **Done (PR3)** — add/modify/instance, query-back, CSV/JSON encode, roll |
 | Image pipeline | **Done (PR4)** — budgets, resize, JPEG/PNG encode, publisher format=image |
-| Designer packages | Planned PR5 |
+| Hardening / integration tests | **Done (PR5)** — temp-dir pipeline + mock XmlCommandProcessor |
+| Post-process hook | **Done (PR5)** — `sub.postProcess` token list (no shell) |
+| Designer packages | **Stubs (PR5)** — manual setup + sample GCVs under `package/` |
+| Deploy jar | **Shaded Jackson (PR5)** |

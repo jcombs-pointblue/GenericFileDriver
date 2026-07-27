@@ -1,4 +1,4 @@
-# GenFile 2 Configuration (draft)
+# GenFile 2 Configuration
 
 Parameters are DirXML init parameters (Designer GCVs). Aliases only — not Java class names.
 
@@ -78,4 +78,17 @@ Schema aliases: `imageBytes`→base64, `imageWidth`/`imageHeight`, `srcWidth`/`s
 | `sub.roll.maxRecords` | `100` | Close after N records (0 = off) |
 | `sub.roll.maxAgeSeconds` | `0` | Close by age (0 = off) |
 | `sub.roll.idleSeconds` | `0` | Close after idle (0 = off) |
+| `sub.postProcess` | _(empty)_ | Optional command after close to dest: whitespace-separated tokens (no shell). Placeholders `${filePath}`, `${fileName}` |
+| `sub.postProcessTimeoutSeconds` | `60` | Kill post-process if it exceeds this duration |
 | `csv.writeHeader` | `true` | Write header row on new CSV files |
+
+## Edge cases (ops)
+
+| Situation | Behavior |
+|-----------|----------|
+| Empty CSV (header only) | Archived/deleted as success; no XDS commands |
+| Malformed JSON / decode failure | Source moved to quarantine + `.error.txt`; work copy retained |
+| Missing source directory after start | Poll returns empty (no fatal) |
+| Engine ERROR / FATAL on record | After retries, file quarantined |
+| Archive name collision | Unique suffix `.1`, `.2`, … |
+| Image on headless JVM | Prefer `-Djava.awt.headless=true` on remote loader |

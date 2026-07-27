@@ -8,7 +8,7 @@ v2 uses a **new** shim class and driver id:
 |--|----|----|
 | Class | `info.vancauwenberge.filedriver.shim.driver.GenericFileDriverShim` | `com.pointblue.idm.genfile.GenFileDriverShim` |
 | Driver id | `SVCGENFILE` | `GENFILE2` |
-| Packages | `SVCGENFILEB` / `SVCGENFILES` | `GENFILE2B` / `GENFILE2S` (planned) |
+| Packages | `SVCGENFILEB` / `SVCGENFILES` | `GENFILE2B` / `GENFILE2S` (stubs + samples in `package/`; manual setup for 2.0.0) |
 
 Create a **new** driver instance for cutover; run in parallel if needed.
 
@@ -30,7 +30,8 @@ Create a **new** driver instance for cutover; run in parallel if needed.
 | `regExp-sourceFolder` | `pub.sourceDir` |
 | `regExp-regExp` | `pub.filePattern` |
 | `pub_workDir` | `pub.workDir` + `pub.archiveDir` / `pub.quarantineDir` |
-| `association-field-script` | `association-template` (template first; ECMA optional later) |
+| `association-field-script` | `association-template` (template tokens; ECMA not in 2.0.0) |
+| post-process / local copy | `sub.postProcess`, `sub.localCopyDir` |
 
 ## Claim semantics
 

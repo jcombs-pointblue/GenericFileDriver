@@ -92,8 +92,10 @@ public final class CopyClaimStrategy implements ClaimStrategy {
             if (error != null) {
                 error.printStackTrace(new PrintWriter(sw));
             }
-            Files.write(err, ("failed: " + (error == null ? "unknown" : error.getMessage()) + "\n" + sw)
-                    .getBytes(StandardCharsets.UTF_8));
+            String msg = error == null
+                    ? "unknown"
+                    : (error.getMessage() == null ? error.getClass().getName() : error.getMessage());
+            Files.write(err, ("failed: " + msg + "\n" + sw).getBytes(StandardCharsets.UTF_8));
             if (trace != null) {
                 trace.trace("quarantined source to " + dest, 1);
             }

@@ -23,13 +23,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/** Manages the current open output file, rolling, and dest/local copy. */
+/** Manages the current open output file, rolling, dest/local copy, and optional post-process. */
 public final class OutputFileSession {
     private final SubscriberSettings settings;
     private final Schema schema;
     private final FileNameGenerator names;
     private final RollPolicy roll;
     private final Trace trace;
+    private final ExternalPostProcessor postProcessor;
 
     private RecordEncoder encoder;
     private Path workPath;
@@ -41,6 +42,8 @@ public final class OutputFileSession {
         this.names = new FileNameGenerator(settings.fileNamePattern());
         this.roll = new RollPolicy(settings.maxRecords(), settings.maxAgeSeconds(), settings.idleSeconds());
         this.trace = trace;
+        this.postProcessor = new ExternalPostProcessor(
+                settings.postProcessCommand(), settings.postProcessTimeoutSeconds(), trace);
     }
 
     public void write(Record record) throws IOException {
@@ -101,6 +104,9 @@ public final class OutputFileSession {
             Files.createDirectories(settings.localCopyDir());
             Path copy = settings.localCopyDir().resolve(dest.getFileName().toString());
             Files.copy(dest, copy, StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (postProcessor.enabled()) {
+            postProcessor.afterClose(dest);
         }
         if (trace != null) {
             trace.trace("closed output -> " + dest, 2);

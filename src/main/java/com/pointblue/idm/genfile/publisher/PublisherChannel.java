@@ -33,6 +33,7 @@ import com.pointblue.idm.genfile.util.StatusDocs;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Publisher channel: discover → stabilize → copy-claim → decode → XDS → archive/quarantine.
@@ -218,7 +219,11 @@ public final class PublisherChannel implements PublicationShim {
                 Thread.sleep(settings.retryBackoffMs());
                 continue;
             }
-            throw new IllegalStateException("Record rejected with status " + level);
+            String fileHint = source == null ? "?" : source.getFileName().toString();
+            throw new IllegalStateException(
+                    "Publisher record rejected after " + attempt + " attempt(s): status=" + level
+                            + " file=" + fileHint
+                            + " (maxRetries=" + settings.maxRetries() + ")");
         }
     }
 
@@ -259,5 +264,36 @@ public final class PublisherChannel implements PublicationShim {
     /** Package-visible for tests. */
     PublisherSettings settings() {
         return settings;
+    }
+
+    /** Package-visible for tests: inject settings without XDS init document. */
+    void configureForTest(PublisherSettings settings) {
+        this.settings = Objects.requireNonNull(settings);
+    }
+
+    /**
+     * Package-visible for tests: one discover → claim → process cycle (no sleep/heartbeat loop).
+     */
+    void processOnceForTest(XmlCommandProcessor processor) throws Exception {
+        if (settings == null || settings.format() == PublisherFormat.DISABLED) {
+            return;
+        }
+        FileDiscoverer discoverer = new GlobFileDiscoverer(settings.filePattern(), settings.patternIsRegex());
+        SizeMtimeStabilityChecker stability = new SizeMtimeStabilityChecker(settings.stabilityPolls());
+        ClaimStrategy claimStrategy = new CopyClaimStrategy(
+                settings.workDir(), settings.archiveDir(), settings.quarantineDir(), trace);
+        AssociationResolver associations =
+                new TemplateAssociationResolver(settings.associationTemplate(), settings.sourceDnTemplate());
+        CommandFactory commands = new CommandFactory(
+                settings.objectClass(),
+                settings.commandMode(),
+                settings.commandField(),
+                settings.deletePattern(),
+                settings.sensitiveAttributes(),
+                associations,
+                trace);
+        MetaDataEnricher meta = new MetaDataEnricher(settings.metaData());
+        Schema schema = new Schema(settings.schemaFields());
+        pollOnce(processor, discoverer, stability, claimStrategy, commands, meta, schema);
     }
 }

@@ -177,6 +177,8 @@ public final class DriverConfig {
         put(map, "sub.roll.maxRecords", "100", com.novell.nds.dirxml.driver.xds.DataType.INT);
         put(map, "sub.roll.maxAgeSeconds", "0", com.novell.nds.dirxml.driver.xds.DataType.INT);
         put(map, "sub.roll.idleSeconds", "0", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "sub.postProcess", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "sub.postProcessTimeoutSeconds", "60", com.novell.nds.dirxml.driver.xds.DataType.LONG);
         // Image (PR4)
         put(map, "image.maxInputBytes", "20000000", com.novell.nds.dirxml.driver.xds.DataType.LONG);
         put(map, "image.maxPixels", "40000000", com.novell.nds.dirxml.driver.xds.DataType.LONG);

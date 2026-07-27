@@ -34,6 +34,8 @@ public final class SubscriberSettings {
     private final String objectClass;
     private final List<String> schemaFields;
     private final String associationTemplate;
+    private final List<String> postProcessCommand;
+    private final long postProcessTimeoutSeconds;
 
     private SubscriberSettings(Builder b) {
         this.format = b.format;
@@ -50,6 +52,8 @@ public final class SubscriberSettings {
         this.objectClass = b.objectClass;
         this.schemaFields = java.util.Collections.unmodifiableList(new ArrayList<>(b.schemaFields));
         this.associationTemplate = b.associationTemplate;
+        this.postProcessCommand = java.util.Collections.unmodifiableList(new ArrayList<>(b.postProcessCommand));
+        this.postProcessTimeoutSeconds = b.postProcessTimeoutSeconds;
     }
 
     public SubscriberFormat format() { return format; }
@@ -66,6 +70,8 @@ public final class SubscriberSettings {
     public String objectClass() { return objectClass; }
     public List<String> schemaFields() { return schemaFields; }
     public String associationTemplate() { return associationTemplate; }
+    public List<String> postProcessCommand() { return postProcessCommand; }
+    public long postProcessTimeoutSeconds() { return postProcessTimeoutSeconds; }
 
     public static SubscriberSettings fromRaw(
             Map<String, String> raw,
@@ -96,6 +102,8 @@ public final class SubscriberSettings {
             b.csvSeparator = sep.charAt(0);
         }
         b.csvWriteHeader = bool(raw, "csv.writeHeader", true);
+        b.postProcessCommand = ExternalPostProcessor.parseCommandLine(str(raw, "sub.postProcess", ""));
+        b.postProcessTimeoutSeconds = Math.max(1L, longVal(raw, "sub.postProcessTimeoutSeconds", 60L));
         return b.build();
     }
 
@@ -107,6 +115,14 @@ public final class SubscriberSettings {
     private static int intVal(Map<String, String> raw, String key, int def) {
         try {
             return Integer.parseInt(str(raw, key, Integer.toString(def)));
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private static long longVal(Map<String, String> raw, String key, long def) {
+        try {
+            return Long.parseLong(str(raw, key, Long.toString(def)));
         } catch (NumberFormatException e) {
             return def;
         }
@@ -143,6 +159,8 @@ public final class SubscriberSettings {
         String objectClass = "User";
         List<String> schemaFields = new ArrayList<>();
         String associationTemplate = "";
+        List<String> postProcessCommand = new ArrayList<>();
+        long postProcessTimeoutSeconds = 60L;
 
         SubscriberSettings build() {
             Objects.requireNonNull(format);
