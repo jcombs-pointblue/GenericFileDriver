@@ -56,8 +56,8 @@ Execute add/modify/instance → query-back missing attrs → encode into rolled 
 | Area | Status |
 |------|--------|
 | DriverShim init/schema/shutdown | Skeleton (PR1) |
-| Config allowlist | Skeleton (PR1) |
-| Publisher loop | Planned PR2 |
+| Config allowlist | PR1 + publisher GCVs (PR2) |
+| Publisher loop | **Done (PR2)** — discover, stability, copy-claim, CSV/JSONL/JSON-array |
 | Subscriber execute | Planned PR3 |
 | Image pipeline | Planned PR4 |
 | Designer packages | Planned PR5 |

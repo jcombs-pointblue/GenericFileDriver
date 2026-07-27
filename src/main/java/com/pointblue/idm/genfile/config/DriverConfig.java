@@ -145,6 +145,28 @@ public final class DriverConfig {
         put(map, "source-dn-template", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
         put(map, "pub.format", "disabled", com.novell.nds.dirxml.driver.xds.DataType.STRING);
         put(map, "sub.format", "disabled", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        // Publisher (PR2)
+        put(map, "pub.sourceDir", "/var/tmp/genfile2/in", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.workDir", "/var/tmp/genfile2/work", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.archiveDir", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.quarantineDir", "/var/tmp/genfile2/quarantine", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.filePattern", "*", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.filePatternIsRegex", "false", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
+        put(map, "pub.pollSeconds", "10", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "pub.stabilityPolls", "2", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "pub.stabilityIntervalMs", "1000", com.novell.nds.dirxml.driver.xds.DataType.LONG);
+        put(map, "pub.command", "add", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.commandField", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.commandDeleteRegexp", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.heartbeatMinutes", "0", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "pub.maxRetries", "3", com.novell.nds.dirxml.driver.xds.DataType.INT);
+        put(map, "pub.retryBackoffMs", "5000", com.novell.nds.dirxml.driver.xds.DataType.LONG);
+        put(map, "pub.metaData", "fileName,recordNumber", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.sensitiveAttributes", "", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "pub.encoding", "UTF-8", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "csv.separator", ",", com.novell.nds.dirxml.driver.xds.DataType.STRING);
+        put(map, "csv.hasHeader", "true", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
+        put(map, "csv.skipEmptyLines", "true", com.novell.nds.dirxml.driver.xds.DataType.BOOLEAN);
         return map;
     }
 

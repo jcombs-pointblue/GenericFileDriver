@@ -13,33 +13,36 @@ Parameters are DirXML init parameters (Designer GCVs). Aliases only — not Java
 | `pub.format` | `disabled` | `csv` \| `jsonl` \| `json-array` \| `image` \| `disabled` |
 | `sub.format` | `disabled` | `csv` \| `jsonl` \| `json-array` \| `disabled` |
 
-## Planned (not yet parsed in skeleton)
+## Publisher (implemented PR2)
 
-### Publisher
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `pub.sourceDir` | `/var/tmp/genfile2/in` | Drop folder |
+| `pub.filePattern` | `*` | Glob (or regex if `pub.filePatternIsRegex=true`) |
+| `pub.filePatternIsRegex` | `false` | Treat pattern as Java regex on file name |
+| `pub.workDir` | `/var/tmp/genfile2/work` | Claim copies (`work/<timestamp>/file`) |
+| `pub.archiveDir` | _(empty)_ | On success move source here; empty = **delete** source |
+| `pub.quarantineDir` | `/var/tmp/genfile2/quarantine` | On failure move source here (+ `.error.txt`) |
+| `pub.pollSeconds` | `10` | Poll interval |
+| `pub.stabilityPolls` | `2` | Consecutive size+mtime matches before claim |
+| `pub.stabilityIntervalMs` | `1000` | Min spacing hint for stability observations |
+| `pub.command` | `add` | `add` \| `modify` \| `delete` \| `dynamic` \| `dynamic_input` |
+| `pub.commandField` | | Field for `dynamic_input` delete detection |
+| `pub.commandDeleteRegexp` | | Regex on command field → delete |
+| `pub.heartbeatMinutes` | `0` | Heartbeat (0 = off) |
+| `pub.metaData` | `fileName,recordNumber` | `fileName`, `filePath`, `fileSize`, `recordNumber`, `isLastRecord` |
+| `pub.sensitiveAttributes` | | Comma list → `is-sensitive` on values |
+| `pub.maxRetries` | `3` | RETRY attempts per record |
+| `pub.retryBackoffMs` | `5000` | Backoff between RETRY attempts |
+| `pub.encoding` | `UTF-8` | Text charset for CSV/JSONL |
 
-| Parameter | Intent |
-|-----------|--------|
-| `pub.sourceDir` | Drop folder |
-| `pub.filePattern` | Glob or regex |
-| `pub.workDir` | Claim/work copies |
-| `pub.archiveDir` | Success archive (empty = delete source) |
-| `pub.quarantineDir` | Failure quarantine |
-| `pub.pollSeconds` | Poll interval |
-| `pub.stabilityPolls` | Consecutive stable observations before claim |
-| `pub.command` | `add` \| `modify` \| `delete` \| `dynamic` \| `dynamic_input` |
-| `pub.heartbeatMinutes` | Heartbeat interval (0 = off) |
-| `pub.metaData` | Metadata fields to attach |
-| `pub.sensitiveAttributes` | Mark values is-sensitive |
-| `pub.maxRetries` | RETRY attempts per record |
+### CSV
 
-### CSV / JSON
-
-| Parameter | Intent |
-|-----------|--------|
-| `csv.separator` | Field separator |
-| `csv.hasHeader` | Header row |
-| `csv.encoding` | Charset |
-| `json.encoding` | Charset |
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `csv.separator` | `,` | Or `{tab}` |
+| `csv.hasHeader` | `true` | First row is header |
+| `csv.skipEmptyLines` | `true` | Skip blank lines |
 
 ### Image
 
