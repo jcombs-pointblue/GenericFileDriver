@@ -1,0 +1,22 @@
+# Build
+target/
+build/
+out/
+*.class
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+
+# Decompiler noise (keep chosen source tree)
+decompiled/cfr/
+decompiled/packages/
+
+# Optional local IDM libs (document path; do not commit vendor binaries by default)
+lib/idm/
+lib/provided/
+
+# OS
+Thumbs.db
