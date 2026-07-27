@@ -6,7 +6,7 @@
 |--|--|
 | Entry class | `com.pointblue.idm.genfile.GenFileDriverShim` |
 | Driver id | `GENFILE2` |
-| Line | `release/2.x` / version `2.0.0` |
+| Line | `release/2.x` / version `2.0.1-SNAPSHOT` (released `2.0.0`) |
 | JDK | **11** (`--release 11`) only for engine compatibility |
 
 ## Principles

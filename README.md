@@ -5,7 +5,7 @@ Reimagined NetIQ Identity Manager file driver: **CSV**, **JSON**, and **images**
 | | |
 |--|--|
 | **Branch** | `release/2.x` |
-| **Version** | `2.0.0` |
+| **Version** | `2.0.1-SNAPSHOT` |
 | **Shim class** | `com.pointblue.idm.genfile.GenFileDriverShim` |
 | **Driver id** | `GENFILE2` |
 | **JDK** | **11 only** (`--release 11`) for eDirectory / remote loader compatibility |
@@ -39,7 +39,7 @@ Inspired by [scauwe/Generic-File-Driver-for-IDM](https://github.com/scauwe/Gener
 export JAVA_HOME=$(/usr/libexec/java_home -v 11)   # macOS example
 # lib/provided/ must contain DirXML API jars (gitignored)
 mvn clean test package
-# target/genfile-driver-2.0.0.jar  (includes Jackson)
+# target/genfile-driver-2.0.1-SNAPSHOT.jar  (includes Jackson)
 ```
 
 ## Deploy (summary)
