@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>info.vancauwenberge</groupId>
+  <artifactId>genfile-driver-shim</artifactId>
+  <version>1.2.0-java11</version>
+  <packaging>jar</packaging>
+  <name>Generic File Driver Shim</name>
+  <description>
+    NetIQ Identity Manager Generic File Driver shim (Stefaan Van Cauwenberge),
+    modernized to compile and run on Java 11 without intentional functional changes.
+  </description>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>11</maven.compiler.release>
+    <!-- Optional: override to point at local IDM API jars -->
+    <idm.lib.dir>${project.basedir}/lib/provided</idm.lib.dir>
+  </properties>
+
+  <dependencies>
+    <!-- NetIQ / Novell DirXML APIs (provided by eDirectory / remote loader at runtime) -->
+    <dependency>
+      <groupId>com.novell.nds.dirxml</groupId>
+      <artifactId>dirxml</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/dirxml.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.novell.nds.dirxml</groupId>
+      <artifactId>dirxml-misc</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/dirxml_misc.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.novell.xml</groupId>
+      <artifactId>nxsl</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/nxsl.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.novell.xml</groupId>
+      <artifactId>xp</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/xp.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.novell.nds.dirxml</groupId>
+      <artifactId>xds</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/XDS.jar</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>com.novell.nds.dirxml</groupId>
+      <artifactId>common-driver-shim</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/CommonDriverShim.jar</systemPath>
+    </dependency>
+    <!-- IDM-bundled Rhino (com.novell.soa.script.mozilla.javascript) -->
+    <dependency>
+      <groupId>com.novell.soa.script</groupId>
+      <artifactId>js</artifactId>
+      <version>provided</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/js.jar</systemPath>
+    </dependency>
+
+    <!-- Optional: XLS reader/writer (Apache POI HSSF). Deploy with shim if XLS is used. -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi</artifactId>
+      <version>3.17</version>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- Optional: Quartz cron file-close on subscriber (shipped in GenFileDriver_1_2/lib) -->
+    <dependency>
+      <groupId>org.quartz-scheduler</groupId>
+      <artifactId>quartz</artifactId>
+      <version>2.2.1</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/quartz-2.2.1.jar</systemPath>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+      <version>1.7.5</version>
+      <scope>system</scope>
+      <systemPath>${idm.lib.dir}/slf4j-api-1.7.5.jar</systemPath>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>11</release>
+          <encoding>UTF-8</encoding>
+          <compilerArgs>
+            <arg>-Xlint:none</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Implementation-Title>Generic File Driver</Implementation-Title>
+              <Implementation-Version>${project.version}</Implementation-Version>
+              <Implementation-Vendor>VanCauwenberge.info</Implementation-Vendor>
+              <Built-Date>${maven.build.timestamp}</Built-Date>
+              <Created-By>Java ${maven.compiler.release}</Created-By>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

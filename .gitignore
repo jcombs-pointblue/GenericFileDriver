@@ -14,7 +14,7 @@ out/
 decompiled/cfr/
 decompiled/packages/
 
-# Optional local IDM libs (document path; do not commit vendor binaries by default)
+# Optional local IDM libs (symlinks/copies; do not commit vendor binaries)
 lib/idm/
 lib/provided/
 
