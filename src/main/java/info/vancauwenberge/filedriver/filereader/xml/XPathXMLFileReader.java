@@ -1,17 +1,24 @@
+/*******************************************************************************
+ * Copyright (c) 2007, 2018 Stefaan Van Cauwenberge
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0 (the "License"). If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *  	 
+ * Software distributed under the License is distributed on an "AS IS" basis,
+ * WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+ * the specific language governing rights and limitations under the License.
+ *
+ * The Initial Developer of the Original Code is
+ * Stefaan Van Cauwenberge. Portions created by
+ *  the Initial Developer are Copyright (C) 2007, 2018 by
+ * Stefaan Van Cauwenberge. All Rights Reserved.
+ *
+ * Contributor(s): none so far.
+ *    Stefaan Van Cauwenberge: Initial API and implementation
+ *******************************************************************************/
 package info.vancauwenberge.filedriver.filereader.xml;
 
-import com.novell.nds.dirxml.driver.Trace;
-import com.novell.nds.dirxml.driver.xds.Constraint;
-import com.novell.nds.dirxml.driver.xds.DataType;
-import com.novell.nds.dirxml.driver.xds.Parameter;
-import com.novell.nds.dirxml.driver.xds.XDSParameterException;
-import info.vancauwenberge.filedriver.api.AbstractStrategy;
-import info.vancauwenberge.filedriver.api.IFileReadStrategy;
-import info.vancauwenberge.filedriver.exception.ReadException;
-import info.vancauwenberge.filedriver.filepublisher.IPublisher;
-import info.vancauwenberge.filedriver.filereader.RecordQueue;
-import info.vancauwenberge.filedriver.shim.driver.GenericFileDriverShim;
-import info.vancauwenberge.filedriver.util.Util;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -21,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -29,245 +37,278 @@ import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
+
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-public class XPathXMLFileReader extends AbstractStrategy implements IFileReadStrategy {
-   private RecordQueue queue;
-   private Thread parsingThread;
-   private String[] tagNames = null;
-   private String encoding = "ISO-8859-1";
-   private Trace trace;
-   private DocumentBuilder builder;
-   private ArrayList<XPathExpression> xPathExpressions;
-   private XPathExpression xpathRecordNodeSet;
+import com.novell.nds.dirxml.driver.Trace;
+import com.novell.nds.dirxml.driver.xds.Constraint;
+import com.novell.nds.dirxml.driver.xds.DataType;
+import com.novell.nds.dirxml.driver.xds.Parameter;
+import com.novell.nds.dirxml.driver.xds.XDSParameterException;
 
-   @Override
-   public <E extends Enum<?> & AbstractStrategy.IStrategyParameters> Class<E> getParametersEnum() {
-      return (Class<E>)XPathXMLFileReader.Parameters.class;
-   }
+import info.vancauwenberge.filedriver.api.AbstractStrategy;
+import info.vancauwenberge.filedriver.api.IFileReadStrategy;
+import info.vancauwenberge.filedriver.exception.ReadException;
+import info.vancauwenberge.filedriver.filepublisher.IPublisher;
+import info.vancauwenberge.filedriver.filereader.RecordQueue;
+import info.vancauwenberge.filedriver.shim.driver.GenericFileDriverShim;
+import info.vancauwenberge.filedriver.util.TraceLevel;
+import info.vancauwenberge.filedriver.util.Util;
 
-   @Override
-   public void init(Trace trace, Map<String, Parameter> driverParams, IPublisher publisher) throws XDSParameterException {
-      try {
-         this.trace = trace;
-         if (trace.getTraceLevel() > 3) {
-            trace.trace("XPathXMLFileReader.init() driverParams:" + driverParams);
-         }
+public class XPathXMLFileReader extends AbstractStrategy implements IFileReadStrategy{
+	protected enum Parameters implements IStrategyParameters{
 
-         this.encoding = getStringValueFor(XPathXMLFileReader.Parameters.FORCED_ENCODING, driverParams);
-         if ("".equals(this.encoding)) {
-            this.encoding = null;
-         }
+		USE_DRIVER_SCHEMA   ("xmlxpathReader_UseDriverSchema","true",DataType.BOOLEAN),
+		FORCED_ENCODING     ("xmlxpathReader_forcedEncoding" ,null  ,DataType.STRING),
+		XPATH_EXPRESSIONS   ("xmlxpathReader_attributeXpaths",null  ,DataType.STRING),
+		XPATH_RECORD_NODESET("xmlxpathReader_recordXpath"    ,"/"   ,DataType.STRING);
 
-         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-         this.builder = factory.newDocumentBuilder();
-         XPathFactory xPathfactory = XPathFactory.newInstance();
-         XPath xpath = xPathfactory.newXPath();
-         String xPathExpressionsParam = getStringValueFor(XPathXMLFileReader.Parameters.XPATH_EXPRESSIONS, driverParams);
-         String[] expressions = xPathExpressionsParam.split(",");
-         this.xPathExpressions = new ArrayList<>();
-         List<String> fieldNames = new ArrayList<>();
-         StringBuilder thisExpr = new StringBuilder();
-         String[] var14 = expressions;
-         int var13 = expressions.length;
+		private Parameters(final String name, final String defaultValue, final DataType dataType) {
+			this.name = name;
+			this.defaultValue = defaultValue;
+			this.dataType = dataType;
+		}
 
-         for (int i = 0; i < var13; i++) {
-            String anExpression = var14[i];
+		private final String name;
+		private final String defaultValue;
+		private final DataType dataType;
 
-            try {
-               if (thisExpr.length() > 0) {
-                  thisExpr.append(',').append(anExpression);
-               } else {
-                  thisExpr.append(anExpression);
-               }
+		@Override
+		public String getParameterName(){
+			return name;
+		}
 
-               XPathExpression expr = xpath.compile(thisExpr.toString());
-               trace.trace("Valid XPAth compiled:" + thisExpr.toString(), 3);
-               fieldNames.add(thisExpr.toString());
-               this.xPathExpressions.add(expr);
-               thisExpr.setLength(0);
-            } catch (Exception e) {
-               trace.trace("Illigal XPAth found, trying to merge with next:" + anExpression, 2);
-            }
-         }
+		@Override
+		public String getDefaultValue(){
+			return defaultValue;
+		}
 
-         if (thisExpr.length() > 0) {
-            throw new XDSParameterException("Invalid XPath. Renaming part:" + thisExpr.toString());
-         }
+		@Override
+		public DataType getDataType(){
+			return dataType;
+		}
 
-         if (getBoolValueFor(XPathXMLFileReader.Parameters.USE_DRIVER_SCHEMA, driverParams)) {
-            this.tagNames = GenericFileDriverShim.getSchemaAsArray(driverParams);
-            if (this.tagNames.length < fieldNames.size()) {
-               String[] extendedTagNames = new String[fieldNames.size()];
-               System.arraycopy(this.tagNames, 0, extendedTagNames, 0, this.tagNames.length);
+		@Override
+		public Constraint[] getConstraints() {
+			return null;
+		}
+	}
 
-               for (int i = this.tagNames.length; i < extendedTagNames.length; i++) {
-                  extendedTagNames[i] = "field" + i;
-               }
+	private RecordQueue queue;
+	private Thread parsingThread;
 
-               this.tagNames = extendedTagNames;
-            }
-         } else {
-            this.tagNames = new String[fieldNames.size()];
+	private String[] tagNames=null;
 
-            for (int i = 0; i < this.tagNames.length; i++) {
-               this.tagNames[i] = fieldNames.get(i).replaceAll("[^a-zA-Z0-9]", "_");
-            }
-         }
+	/**
+	 * The encoding to use for the XML file. Empty will use the encoding as specified in the XML file (or the platform default if not specified).
+	 * Comment for <code>encoding</code>
+	 */
+	private String encoding = "ISO-8859-1";
+	private Trace trace;
+	private DocumentBuilder builder;
+	private ArrayList<XPathExpression> xPathExpressions;
+	private XPathExpression xpathRecordNodeSet;
 
-         String xPathRecordParam = getStringValueFor(XPathXMLFileReader.Parameters.XPATH_RECORD_NODESET, driverParams);
-         this.xpathRecordNodeSet = xpath.compile(xPathRecordParam);
-      } catch (ParserConfigurationException e1) {
-         Util.printStackTrace(trace, e1);
-         throw new XDSParameterException(e1.getClass().getName() + ":" + e1.getMessage());
-      } catch (XPathExpressionException e) {
-         Util.printStackTrace(trace, e);
-         throw new XDSParameterException(e.getClass().getName() + ":" + e.getMessage());
-      }
-   }
+	@SuppressWarnings("unchecked")
+	@Override
+	public <E extends Enum<?> & IStrategyParameters> Class<E> getParametersEnum() {
+		return (Class<E>) Parameters.class;
+	}
 
-   @Override
-   public void openFile(File initialFile) throws ReadException {
-      try {
-         InputSource is = this.getEncodedInputSource(initialFile);
-         final Document doc = this.builder.parse(is);
-         this.queue = new RecordQueue();
-         this.parsingThread = new Thread() {
-            @Override
-            public void run() {
-               try {
-                  NodeList nodes = (NodeList)XPathXMLFileReader.this.xpathRecordNodeSet.evaluate(doc, XPathConstants.NODESET);
+	/* (non-Javadoc)
+	 * @see info.vancauwenberge.filedriver.api.IFileReader#init(com.novell.nds.dirxml.driver.Trace, java.util.Map)
+	 */
+	@Override
+	public void init(final Trace trace, final Map<String,Parameter> driverParams, final IPublisher publisher) throws XDSParameterException {
+		try {
+			this.trace = trace;
+			if (trace.getTraceLevel()>TraceLevel.TRACE){
+				trace.trace("XPathXMLFileReader.init() driverParams:"+driverParams);
+			}
+			this.encoding = getStringValueFor(Parameters.FORCED_ENCODING,driverParams);
+			if ("".equals(encoding)) {
+				encoding=null;
+			}
 
-                  for (int i = 0; i < nodes.getLength(); i++) {
-                     Map<String, String> record = new HashMap<>();
+			final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			this.builder = factory.newDocumentBuilder();
 
-                     for (int j = 0; j < XPathXMLFileReader.this.xPathExpressions.size(); j++) {
-                        XPathExpression anExpression = XPathXMLFileReader.this.xPathExpressions.get(j);
-                        String value = null;
+			final XPathFactory xPathfactory = XPathFactory.newInstance();
+			final XPath xpath = xPathfactory.newXPath();
+			final String xPathExpressionsParam = getStringValueFor(Parameters.XPATH_EXPRESSIONS,driverParams);
+			final String[] expressions = xPathExpressionsParam.split(",");
+			this.xPathExpressions = new ArrayList<XPathExpression>();
+			final List<String> fieldNames = new ArrayList<String>();
+			final StringBuilder thisExpr = new StringBuilder();
+			for (final String anExpression : expressions) {
+				try{
+					if (thisExpr.length()>0){
+						thisExpr.append(',').append(anExpression);
+					}else{
+						thisExpr.append(anExpression);					
+					}
+					final XPathExpression expr = xpath.compile(thisExpr.toString());
+					trace.trace("Valid XPAth compiled:"+thisExpr.toString(), TraceLevel.TRACE);
+					fieldNames.add(thisExpr.toString());
+					xPathExpressions.add(expr);
+					thisExpr.setLength(0);
+				}catch(final Exception e){
+					trace.trace("Illigal XPAth found, trying to merge with next:"+anExpression, TraceLevel.DEBUG);
+				}
+			}
+			if (thisExpr.length()>0){
+				throw new XDSParameterException("Invalid XPath. Renaming part:"+thisExpr.toString());				
+			}
 
-                        try {
-                           Node result = (Node)anExpression.evaluate(nodes.item(i), XPathConstants.NODE);
-                           switch (result.getNodeType()) {
-                              case 2:
-                              case 3:
-                              case 4:
-                              case 8:
-                                 value = result.getNodeValue();
-                                 break;
-                              case 5:
-                              case 6:
-                              case 7:
-                              default:
-                                 value = result.getNodeName();
-                           }
-                        } catch (Exception e) {
-                           try {
-                              value = (String)anExpression.evaluate(nodes.item(i), XPathConstants.STRING);
-                           } catch (Exception e3) {
-                              value = ((Boolean)anExpression.evaluate(nodes.item(i), XPathConstants.BOOLEAN)).toString();
-                           }
-                        }
+			if (getBoolValueFor(Parameters.USE_DRIVER_SCHEMA,driverParams)){
+				tagNames=GenericFileDriverShim.getSchemaAsArray(driverParams);
+				if (tagNames.length<fieldNames.size()){
+					//The shim defined schema does not contain enough fields. We need to extend it with 'dummy' fieldsnames
+					final String[] extendedTagNames = new String[fieldNames.size()];
+					System.arraycopy(tagNames, 0, extendedTagNames, 0, tagNames.length);
+					for (int i = tagNames.length; i < extendedTagNames.length; i++) {
+						extendedTagNames[i]="field"+i;
+					}
+					tagNames = extendedTagNames;
+				}
+			}else{
+				tagNames = new String[fieldNames.size()];
+				for (int i = 0; i < tagNames.length; i++) {
+					tagNames[i]=fieldNames.get(i).replaceAll("[^a-zA-Z0-9]", "_");					
+				}
+			}
 
-                        record.put(XPathXMLFileReader.this.tagNames[j], value);
-                     }
+			final String xPathRecordParam = getStringValueFor(Parameters.XPATH_RECORD_NODESET,driverParams);
+			this.xpathRecordNodeSet = xpath.compile(xPathRecordParam);
 
-                     XPathXMLFileReader.this.queue.addRecord(record);
-                  }
 
-                  XPathXMLFileReader.this.queue.setFinished();
-               } catch (Exception e) {
-                  Util.printStackTrace(XPathXMLFileReader.this.trace, e);
-                  XPathXMLFileReader.this.queue.setFinishedInError(e);
-               }
-            }
-         };
-         this.parsingThread.setName("XMLParser");
-         this.parsingThread.start();
-      } catch (Exception e1) {
-         Util.printStackTrace(this.trace, e1);
-         throw new ReadException("Exception while handeling XML document:" + e1.getClass().getName() + " - " + e1.getMessage(), e1);
-      }
-   }
+		} catch (final ParserConfigurationException e1) {
+			Util.printStackTrace(trace, e1);
+			throw new XDSParameterException(e1.getClass().getName()+":"+e1.getMessage());
+		} catch (final XPathExpressionException e) {
+			Util.printStackTrace(trace, e);
+			throw new XDSParameterException(e.getClass().getName()+":"+e.getMessage());
+		}
+	}
 
-   private InputSource getEncodedInputSource(File targetFile) throws UnsupportedEncodingException, FileNotFoundException {
-      InputSource source;
-      if (this.encoding != null) {
-         InputStreamReader fis = new InputStreamReader(new FileInputStream(targetFile), this.encoding);
-         source = new InputSource(fis);
-      } else {
-         source = new InputSource(new FileInputStream(targetFile));
-      }
+	/* (non-Javadoc)
+	 * @see info.vancauwenberge.filedriver.api.IFileReader#openFile(com.novell.nds.dirxml.driver.Trace, java.io.File)
+	 */
+	@Override
+	public void openFile(final File initialFile) throws ReadException {
+		try {
+			final InputSource is = getEncodedInputSource(initialFile);
+			final Document doc = builder.parse(is);
 
-      return source;
-   }
+			queue = new RecordQueue();
 
-   @Override
-   public Map<String, String> readRecord() throws ReadException {
-      try {
-         return this.queue.getNextRecord();
-      } catch (Exception e) {
-         throw new ReadException(e);
-      }
-   }
+			parsingThread = new Thread(){
+				@Override
+				public void run(){
+					try {
+						final NodeList nodes = (NodeList) xpathRecordNodeSet.evaluate(doc, XPathConstants.NODESET);
+						for (int i = 0; i < nodes.getLength(); i++) {
+							final Map<String,String> record = new HashMap<String, String>();
+							for (int j = 0; j < xPathExpressions.size(); j++) {
+								final XPathExpression anExpression = xPathExpressions.get(j);
+								String value=null;
+								try{
+									final Node result = (Node)anExpression.evaluate(nodes.item(i), XPathConstants.NODE);
+									switch (result.getNodeType()) {
+									case Node.ATTRIBUTE_NODE:
+									case Node.TEXT_NODE:
+									case Node.COMMENT_NODE:
+									case Node.CDATA_SECTION_NODE:
+										value=result.getNodeValue();									
+										break;
+									default:
+										value=result.getNodeName();									
+										break;
+									} 
+								}catch(final Exception e){
+									try{
+										//It seems that the XPath does not evaluate to a Node, try a String
+										value = (String)anExpression.evaluate(nodes.item(i), XPathConstants.STRING);
+									}catch(final Exception e3){
+										//It seems that the XPath does not evaluate to a String, try a Boolean
+										value = ((Boolean)anExpression.evaluate(nodes.item(i), XPathConstants.BOOLEAN)).toString();
+									}
+								}
+								record.put(tagNames[j], value);
+							}
+							queue.addRecord(record);
+						}
+						queue.setFinished();
+					} catch (final Exception e) {
+						Util.printStackTrace(trace, e);
+						queue.setFinishedInError(e);
+					}
+				}
+			};
+			parsingThread.setName("XMLParser");
+			parsingThread.start();
+		} catch (final Exception e1) {
+			Util.printStackTrace(trace, e1);
+			throw new ReadException("Exception while handeling XML document:" +e1.getClass().getName()+" - "+e1.getMessage(),e1);
+		}
+	}
 
-   @Override
-   public void close() throws ReadException {
-      this.queue = null;
-      if (this.parsingThread.isAlive()) {
-         this.trace.trace("WARN: parsing thread is still alive...", 1);
+	/**
+	 * @param targetFile
+	 * @return
+	 * @throws FileNotFoundException
+	 */
+	private InputSource getEncodedInputSource(final File targetFile) throws UnsupportedEncodingException, FileNotFoundException {
+		InputSource source;
+		if (encoding != null) //Use the given encoding
+		{
+			final InputStreamReader fis = new InputStreamReader(new FileInputStream(targetFile), encoding);
+			source = new InputSource(fis);
+		}
+		else//Use system default or as specified in XML file (encoding=...)
+		{
+			source = new InputSource(new FileInputStream(targetFile));
+		}
+		return source;
+	}
 
-         try {
-            this.parsingThread.join();
-         } catch (InterruptedException e) {
-            e.printStackTrace();
-         }
-      }
 
-      this.parsingThread = null;
-   }
 
-   @Override
-   public String[] getActualSchema() {
-      return this.tagNames;
-   }
+	/* (non-Javadoc)
+	 * @see info.vancauwenberge.filedriver.api.IFileReader#readRecord(com.novell.nds.dirxml.driver.Trace)
+	 */
+	@Override
+	public Map<String, String> readRecord() throws ReadException {
+		try{
+			return queue.getNextRecord();
+		}catch (final Exception e) {
+			throw new ReadException(e);
+		}
+	}
 
-   protected enum Parameters implements AbstractStrategy.IStrategyParameters {
-      USE_DRIVER_SCHEMA("xmlxpathReader_UseDriverSchema", "true", DataType.BOOLEAN),
-      FORCED_ENCODING("xmlxpathReader_forcedEncoding", null, DataType.STRING),
-      XPATH_EXPRESSIONS("xmlxpathReader_attributeXpaths", null, DataType.STRING),
-      XPATH_RECORD_NODESET("xmlxpathReader_recordXpath", "/", DataType.STRING);
+	/* (non-Javadoc)
+	 * @see info.vancauwenberge.filedriver.api.IFileReader#close()
+	 */
+	@Override
+	public void close() throws ReadException{
+		queue = null;
+		if (parsingThread.isAlive()){
+			trace.trace("WARN: parsing thread is still alive...", TraceLevel.ERROR_WARN);
+			try {
+				parsingThread.join();
+			} catch (final InterruptedException e) {
+				e.printStackTrace();
+			}
+		}
+		//Thread is dead. Normal situation.
+		parsingThread = null;
+	}
 
-      private final String name;
-      private final String defaultValue;
-      private final DataType dataType;
-
-      Parameters(String name, String defaultValue, DataType dataType) {
-         this.name = name;
-         this.defaultValue = defaultValue;
-         this.dataType = dataType;
-      }
-
-      @Override
-      public String getParameterName() {
-         return this.name;
-      }
-
-      @Override
-      public String getDefaultValue() {
-         return this.defaultValue;
-      }
-
-      @Override
-      public DataType getDataType() {
-         return this.dataType;
-      }
-
-      @Override
-      public Constraint[] getConstraints() {
-         return null;
-      }
-   }
+	@Override
+	public String[] getActualSchema() {
+		return tagNames;
+	}
 }

@@ -1,4 +1,26 @@
+/*******************************************************************************
+ * Copyright (c) 2007, 2018 Stefaan Van Cauwenberge
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0 (the "License"). If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *  	 
+ * Software distributed under the License is distributed on an "AS IS" basis,
+ * WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+ * the specific language governing rights and limitations under the License.
+ *
+ * The Initial Developer of the Original Code is
+ * Stefaan Van Cauwenberge. Portions created by
+ *  the Initial Developer are Copyright (C) 2007, 2018 by
+ * Stefaan Van Cauwenberge. All Rights Reserved.
+ *
+ * Contributor(s): none so far.
+ *    Stefaan Van Cauwenberge: Initial API and implementation
+ *******************************************************************************/
 package info.vancauwenberge.filedriver.shim;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import com.novell.nds.dirxml.driver.PublicationShim;
 import com.novell.nds.dirxml.driver.XmlCommandProcessor;
@@ -17,91 +39,159 @@ import com.novell.nds.dirxml.driver.xds.XDSParseException;
 import com.novell.nds.dirxml.driver.xds.XDSResultDocument;
 import com.novell.nds.dirxml.driver.xds.util.StatusAttributes;
 import com.novell.nds.dirxml.driver.xds.util.XDSUtil;
+
 import info.vancauwenberge.filedriver.filepublisher.FileDriverPublicationShimImpl;
 import info.vancauwenberge.filedriver.filepublisher.IPublisherImplStrategy;
 import info.vancauwenberge.filedriver.shim.driver.GenericFileDriverShim;
 import info.vancauwenberge.filedriver.util.Util;
-import java.util.HashMap;
-import java.util.Map;
 
-public class FileDriverPublicationShim extends ChannelShim implements PublicationShim, XmlQueryProcessor {
-   public static final String DEFAULT_PUB_HEARTBEAT_INTERVAL = "0";
-   private static final String PUB_IMPL_CLASS = "pub_impl_class";
-   private static final String DEFAULT_IMPL_CLASS = FileDriverPublicationShimImpl.class.getName();
-   private static final String TRACE_SUFFIX = "PT";
-   private IPublisherImplStrategy publicationShimImpl;
+public class FileDriverPublicationShim  extends ChannelShim implements PublicationShim, XmlQueryProcessor{
 
-   public FileDriverPublicationShim(GenericFileDriverShim someDriver) {
-      super(someDriver, "PT");
-   }
+	static public final String DEFAULT_PUB_HEARTBEAT_INTERVAL = "0"; //minutes (disabled)
 
-   public XmlDocument query(XmlDocument arg0) {
-      return this.publicationShimImpl.query(arg0);
-   }
+	private static final String PUB_IMPL_CLASS = "pub_impl_class";
+	private static final String DEFAULT_IMPL_CLASS = FileDriverPublicationShimImpl.class.getName();
+	static final private String TRACE_SUFFIX = "PT";
 
-   public XmlDocument init(XmlDocument initXML) {
-      this.trace.trace("init", 1);
-      XDSResultDocument result = this.newResultDoc();
 
-      try {
-         XDSInitDocument init = new XDSInitDocument(initXML);
-         Map<String, Parameter> pubParams = this.getParameterDefs();
-         init.parameters(pubParams);
-         String implClass = pubParams.get("pub_impl_class").toString();
-         this.trace.trace("Creating publisher of class:" + implClass);
-         this.publicationShimImpl = (IPublisherImplStrategy)Class.forName(implClass).getDeclaredConstructor().newInstance();
-         return this.publicationShimImpl.init(this.trace, this.getParameterDefs(), this.driver, initXML);
-      } catch (ClassCastException e) {
-         Util.printStackTrace(this.trace, e);
-         StatusAttributes attrs = StatusAttributes.factory(StatusLevel.FATAL, StatusType.DRIVER_STATUS, null);
-         XDSUtil.appendStatus(
-            result,
-            attrs,
-            "One or more strategies specified in the publisher channel are not implementing the correct interface.",
-            e,
-            XDSUtil.appendStackTrace(e),
-            initXML
-         );
-      } catch (Exception e) {
-         Util.printStackTrace(this.trace, e);
-         StatusAttributes attrs = StatusAttributes.factory(StatusLevel.FATAL, StatusType.DRIVER_STATUS, null);
-         XDSUtil.appendStatus(result, attrs, null, e, XDSUtil.appendStackTrace(e), initXML);
-      }
+	private IPublisherImplStrategy  publicationShimImpl;
 
-      return result.toXML();
-   }
+	public FileDriverPublicationShim(final GenericFileDriverShim someDriver) {
+		super(someDriver, TRACE_SUFFIX);
+	}
 
-   public XmlDocument start(XmlCommandProcessor arg0) {
-      this.driver.onStart(arg0);
-      return this.publicationShimImpl.start(arg0);
-   }
+	@Override
+	public XmlDocument query(final XmlDocument arg0) {
+		return publicationShimImpl.query(arg0);
+	}
 
-   public void extendSchema(XDSClassDefElement userClassDef, XmlDocument initXML) throws XDSParseException, XDSParameterException {
-      if (this.publicationShimImpl == null) {
-         this.init(initXML);
-      }
+	@Override
+	public XmlDocument init(final XmlDocument initXML) {
+		trace.trace("init", 1);
+		//trace.trace("inputDoc"+initXML.getDocumentString(),1);
+		XDSResultDocument result;
+		StatusAttributes attrs;
 
-      if (this.publicationShimImpl != null) {
-         this.publicationShimImpl.extendSchema(userClassDef, initXML);
-      }
-   }
+		//create result document for reporting status to the DirXML engine
+		result = newResultDoc();
 
-   @Override
-   public void shutdown(XDSResultDocument result) {
-      if (this.publicationShimImpl != null) {
-         this.publicationShimImpl.shutdown(result);
-      }
-   }
+		try
+		{
 
-   @Override
-   protected Map<String, Parameter> getParameterDefs() {
-      HashMap<String, Parameter> map = new HashMap<>();
-      Parameter param = new Parameter("pub_heartbeatInterval", "0", DataType.INT);
-      param.add(RangeConstraint.NON_NEGATIVE);
-      map.put("pub_heartbeatInterval", param);
-      param = new Parameter("pub_impl_class", DEFAULT_IMPL_CLASS, DataType.STRING);
-      param.add(RequiredConstraint.REQUIRED);
-      map.put(param.tagName(), param);
-      return map;
-   }
+			//parse initialization document
+			final XDSInitDocument init = new XDSInitDocument(initXML);
+
+			//get any publisher options from init doc
+			final Map<String,Parameter> pubParams = getParameterDefs();
+			//Set and validate the parameters
+			init.parameters(pubParams);
+
+			//get the implementation class
+			final String implClass = pubParams.get(PUB_IMPL_CLASS).toString();
+			trace.trace("Creating publisher of class:"+implClass);
+			publicationShimImpl = (IPublisherImplStrategy) Class.forName(implClass).getDeclaredConstructor().newInstance();
+			//Note: XDS limitation: you cannot evaluate twice the same parameter object (eg: the default SingleValueConstraint will fail) 
+			//due to a limitation of the XDS implementation
+			//For this reason, we create a new parameterDefs
+			return publicationShimImpl.init(trace, getParameterDefs(), driver, initXML);
+
+		}//try
+		catch (final ClassCastException e) //don't want to catch Error class with Throwable
+		{
+			Util.printStackTrace(trace,e);
+			attrs = StatusAttributes.factory(StatusLevel.FATAL,
+					StatusType.DRIVER_STATUS,
+					null); //event-id
+			XDSUtil.appendStatus(result, //doc to append to
+					attrs, //status attribute values
+					"One or more strategies specified in the publisher channel are not implementing the correct interface.", //description
+					e, //exception
+					XDSUtil.appendStackTrace(e), //append stack trace?
+					initXML); //xml to append
+		}
+		catch (final Exception e) //don't want to catch Error class with Throwable
+		{
+			Util.printStackTrace(trace, e);
+			//e instance of XDSException:
+			//
+			//  init document is malformed or invalid -- or --
+			//  it is missing required parameters or contains
+			//  illegal parameter values
+
+			//e instance of RuntimeException:
+
+			//  e.g., NullPointerException
+
+			attrs = StatusAttributes.factory(StatusLevel.FATAL,
+					StatusType.DRIVER_STATUS,
+					null); //event-id
+			XDSUtil.appendStatus(result, //doc to append to
+					attrs, //status attribute values
+					null, //description
+					e, //exception
+					XDSUtil.appendStackTrace(e), //append stack trace?
+					initXML); //xml to append
+		}//catch
+
+		return result.toXML();
+
+	}
+
+	@Override
+	public XmlDocument start(final XmlCommandProcessor arg0) {
+		driver.onStart(arg0);
+		return publicationShimImpl.start(arg0);
+	}
+
+	/**
+	 * 
+	 * Extend the schema (User class) with the meta data requested
+	 */
+	public void extendSchema(final XDSClassDefElement userClassDef,
+			final XmlDocument initXML) throws XDSParseException,
+	XDSParameterException {
+		//This is called when init/shutdown is not called.
+		if (publicationShimImpl == null){
+			init(initXML);
+		}
+		if (publicationShimImpl != null) {
+			publicationShimImpl.extendSchema(userClassDef, initXML);
+		}
+	}
+
+	@Override
+	public void shutdown(final XDSResultDocument result) {
+		//Test for null. Failure to start the driver might leave us with a null implementation
+		if (publicationShimImpl != null) {
+			publicationShimImpl.shutdown(result);
+		}
+	}
+
+
+	@Override
+	protected Map<String, Parameter> getParameterDefs() {
+		final HashMap<String, Parameter> map = new HashMap<String, Parameter>();
+		//Add our own and the common parameters:
+
+
+		//heartbeat
+		Parameter param = new Parameter(IPublisherImplStrategy.PUB_HEARTBEAT_INTERVAL,
+				DEFAULT_PUB_HEARTBEAT_INTERVAL,
+				DataType.INT);
+		param.add(RangeConstraint.NON_NEGATIVE); //ensures >= 0
+		map.put(IPublisherImplStrategy.PUB_HEARTBEAT_INTERVAL, param);
+
+
+		//the actual implementation class
+		param = new Parameter(PUB_IMPL_CLASS,
+				DEFAULT_IMPL_CLASS,
+				DataType.STRING);
+		param.add(RequiredConstraint.REQUIRED);
+
+		map.put(param.tagName(), param);
+
+		return map;
+	}
+
+
 }

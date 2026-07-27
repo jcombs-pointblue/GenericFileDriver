@@ -1,18 +1,24 @@
+/*******************************************************************************
+ * Copyright (c) 2007, 2018 Stefaan Van Cauwenberge
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0 (the "License"). If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *  	 
+ * Software distributed under the License is distributed on an "AS IS" basis,
+ * WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+ * the specific language governing rights and limitations under the License.
+ *
+ * The Initial Developer of the Original Code is
+ * Stefaan Van Cauwenberge. Portions created by
+ *  the Initial Developer are Copyright (C) 2007, 2018 by
+ * Stefaan Van Cauwenberge. All Rights Reserved.
+ *
+ * Contributor(s): none so far.
+ *    Stefaan Van Cauwenberge: Initial API and implementation
+ *******************************************************************************/
 package info.vancauwenberge.filedriver.filelogger;
 
-import com.novell.nds.dirxml.driver.Trace;
-import com.novell.nds.dirxml.driver.xds.Constraint;
-import com.novell.nds.dirxml.driver.xds.DataType;
-import com.novell.nds.dirxml.driver.xds.ElementImpl;
-import com.novell.nds.dirxml.driver.xds.Parameter;
-import com.novell.nds.dirxml.driver.xds.StatusLevel;
-import com.novell.nds.dirxml.driver.xds.XDSParameterException;
-import com.novell.nds.dirxml.driver.xds.XDSStatusElement;
-import info.vancauwenberge.filedriver.api.AbstractStrategy;
-import info.vancauwenberge.filedriver.api.IPublisherLoggerStrategy;
-import info.vancauwenberge.filedriver.exception.WriteException;
-import info.vancauwenberge.filedriver.filepublisher.IPublisher;
-import info.vancauwenberge.filedriver.util.Util;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -23,276 +29,317 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class PublisherCSVLogger extends AbstractStrategy implements IPublisherLoggerStrategy {
-   private boolean writeHeader = false;
-   private boolean flushEvryLine = false;
-   private char seperator = ';';
-   private String encoding = null;
-   private BufferedWriter bos;
-   private File theFile;
-   private Trace trace;
-   private EnumMap<IPublisherLoggerStrategy.LogField, Integer> logFieldPositionMap;
-   private String[] schema;
+import com.novell.nds.dirxml.driver.Trace;
+import com.novell.nds.dirxml.driver.xds.Constraint;
+import com.novell.nds.dirxml.driver.xds.DataType;
+import com.novell.nds.dirxml.driver.xds.ElementImpl;
+import com.novell.nds.dirxml.driver.xds.Parameter;
+import com.novell.nds.dirxml.driver.xds.StatusLevel;
+import com.novell.nds.dirxml.driver.xds.XDSParameterException;
+import com.novell.nds.dirxml.driver.xds.XDSStatusElement;
 
-   @Override
-   public void init(Trace trace, Map<String, Parameter> driverParams, IPublisher publisher) throws Exception {
-      this.trace = trace;
-      trace.trace("Initialization.", 3);
-      this.encoding = getStringValueFor(PublisherCSVLogger.Parameters.CSV_FILE_WRITE_ENCODING, driverParams);
-      this.writeHeader = getBoolValueFor(PublisherCSVLogger.Parameters.CSV_FILE_WRITE_HEADER, driverParams);
-      this.flushEvryLine = getBoolValueFor(PublisherCSVLogger.Parameters.CSV_FILE_WRITE_FLSUH, driverParams);
-      String strSeperator = getStringValueFor(PublisherCSVLogger.Parameters.CSV_FILE_WRITE_SEPERATOR, driverParams);
-      if ("{tab}".equalsIgnoreCase(strSeperator)) {
-         this.seperator = '\t';
-      } else if ("{space}".equalsIgnoreCase(strSeperator)) {
-         this.seperator = ' ';
-      } else {
-         if (strSeperator == null || "".equals(strSeperator)) {
-            throw new XDSParameterException("Invalid parameter value for seperator:" + strSeperator);
-         }
+import info.vancauwenberge.filedriver.api.AbstractStrategy;
+import info.vancauwenberge.filedriver.api.IPublisherLoggerStrategy;
+import info.vancauwenberge.filedriver.exception.WriteException;
+import info.vancauwenberge.filedriver.filepublisher.IPublisher;
+import info.vancauwenberge.filedriver.util.TraceLevel;
+import info.vancauwenberge.filedriver.util.Util;
 
-         this.seperator = strSeperator.charAt(0);
-      }
+public class PublisherCSVLogger extends AbstractStrategy implements IPublisherLoggerStrategy{
+	/*
+	 * Enum holding the general subscriber parameters
+	 */
 
-      if ("".equals(this.encoding) || this.encoding == null) {
-         this.encoding = Util.getSystemDefaultEncoding();
-         trace.trace("No encoding given. Using system default of " + this.encoding, 1);
-      }
+	private enum Parameters implements IStrategyParameters{
+		/**
+		 * Should a header record be written
+		 */
+		CSV_FILE_WRITE_HEADER{
+			@Override
+			public String getParameterName() {
+				return "csvLogger_WriteHeader";
+			}
 
-      trace.trace("Initialization completed:", 3);
-      trace.trace(" Encoding:" + this.encoding, 3);
-      trace.trace(" WriteHeader:" + this.writeHeader, 3);
-      trace.trace(" FlushEvryLine:" + this.flushEvryLine, 3);
-      trace.trace(" Seperator:" + this.seperator, 3);
-   }
+			@Override
+			public String getDefaultValue() {
+				return "true";
+			}
 
-   private String escapeCsv(String input) {
-      if (input == null) {
-         return "";
-      }
+			@Override
+			public DataType getDataType() {
+				return DataType.BOOLEAN;
+			}
+		},
+		/**
+		 * Seperator to use
+		 */
+		CSV_FILE_WRITE_SEPERATOR{
+			@Override
+			public String getParameterName() {
+				return "csvLogger_Seperator";
+			}
 
-      String temp = input.replaceAll("\"", "\"\"");
-      if (temp.indexOf(34) >= 0 | temp.indexOf(10) >= 0 | temp.indexOf(this.seperator) >= 0) {
-         temp = "\"" + temp + "\"";
-      }
+			@Override
+			public String getDefaultValue() {
+				return ";";
+			}
 
-      return temp;
-   }
+			@Override
+			public DataType getDataType() {
+				return DataType.STRING;
+			}
+		},
 
-   private void writeLine(String[] values) throws IOException {
-      for (int i = 0; i < values.length; i++) {
-         if (i > 0) {
-            this.bos.write(this.seperator);
-         }
+		/**
+		 * The forced file encoding
+		 */
+		CSV_FILE_WRITE_ENCODING{
+			@Override
+			public String getParameterName() {
+				return "csvLogger_ForcedEncoding";
+			}
 
-         String string = values[i];
-         this.bos.write(this.escapeCsv(string));
-      }
+			@Override
+			public String getDefaultValue() {
+				return "UTF-8";
+			}
 
-      this.bos.newLine();
-      if (this.flushEvryLine) {
-         this.bos.flush();
-      }
-   }
+			@Override
+			public DataType getDataType() {
+				return DataType.STRING;
+			}
+		},
 
-   @Override
-   public void openFile(File f, String[] schema, EnumMap<IPublisherLoggerStrategy.LogField, String> logFieldSchemaMap) throws WriteException {
-      this.trace.trace(" Open LogFile " + f.getName(), 3);
-      this.trace.trace(" schema map" + logFieldSchemaMap, 3);
-      this.schema = schema;
-      this.logFieldPositionMap = new EnumMap<>(IPublisherLoggerStrategy.LogField.class);
+		/**
+		 * Should every line/record be flushed, or should we let the io system decide.
+		 */
+		CSV_FILE_WRITE_FLSUH{
+			@Override
+			public String getParameterName() {
+				return "csvLogger_FlushMethod";
+			}
 
-      try {
-         FileOutputStream fos = new FileOutputStream(f);
-         OutputStreamWriter osw = new OutputStreamWriter(fos, this.encoding);
-         this.bos = new BufferedWriter(osw);
-         this.theFile = f;
-         String[] extendedSchema = new String[schema.length + logFieldSchemaMap.size()];
-         System.arraycopy(schema, 0, extendedSchema, 0, schema.length);
-         Set<IPublisherLoggerStrategy.LogField> keys = logFieldSchemaMap.keySet();
-         int index = schema.length;
+			@Override
+			public String getDefaultValue() {
+				return "false";
+			}
 
-         for (IPublisherLoggerStrategy.LogField logField : keys) {
-            extendedSchema[index] = logFieldSchemaMap.get(logField);
-            this.logFieldPositionMap.put(logField, index);
-            this.trace.trace("Adding " + logField + " at position " + index, 3);
-            index++;
-         }
+			@Override
+			public DataType getDataType() {
+				return DataType.BOOLEAN;
+			}
+		};
 
-         if (this.writeHeader) {
-            this.writeLine(extendedSchema);
-         }
-      } catch (Exception e) {
-         Util.printStackTrace(this.trace, e);
-         throw new WriteException(e);
-      }
 
-      this.trace.trace(" OpenFile completed.", 3);
-      this.trace.trace("  Logfields:" + this.logFieldPositionMap, 3);
-   }
 
-   @Override
-   public File close() throws WriteException {
-      this.trace.trace(" Closing file.", 3);
+		@Override
+		public abstract String getParameterName();
 
-      try {
-         this.bos.close();
-         return this.theFile;
-      } catch (IOException e) {
-         Util.printStackTrace(this.trace, e);
-         throw new WriteException(e);
-      } finally {
-         this.trace.trace(" Closing file completed.", 3);
-      }
-   }
+		@Override
+		public abstract String getDefaultValue();
 
-   @Override
-   public void logCommand(int recordNumber, Map<String, String> thisRecord, XDSStatusElement xdsStatusElement) throws WriteException {
-      String[] values = new String[this.schema.length + this.logFieldPositionMap.size()];
+		@Override
+		public abstract DataType getDataType();
 
-      for (int i = 0; i < this.schema.length; i++) {
-         String fieldName = this.schema[i];
-         values[i] = thisRecord.get(fieldName);
-      }
+		@Override
+		public Constraint[] getConstraints(){
+			return null;
+		}
+	}
 
-      if (xdsStatusElement != null) {
-         values = this.appendStatusFields(recordNumber, xdsStatusElement, values);
-      }
 
-      try {
-         this.writeLine(values);
-         if (this.flushEvryLine) {
-            this.bos.flush();
-         }
-      } catch (IOException e) {
-         Util.printStackTrace(this.trace, e);
-         throw new WriteException(e);
-      }
-   }
+	private boolean writeHeader = false;
+	private boolean flushEvryLine = false;
+	private char seperator =';';
+	private String encoding=null;
+	private BufferedWriter bos;
+	private File theFile;
+	//private String[] schema;
+	private Trace trace;
+	private EnumMap<LogField, Integer> logFieldPositionMap ;
+	private String[] schema;
 
-   private String[] appendStatusFields(int recordNumber, XDSStatusElement xdsStatusElement, String[] values) {
-      List children = xdsStatusElement.childElements();
-      this.trace.trace("status children: " + children);
-      if (children != null) {
-         for (Object object : children) {
-            if (object instanceof ElementImpl) {
-               ElementImpl elem = (ElementImpl)object;
-               this.trace.trace("status child: " + elem.localName());
-               this.trace.trace("status child: " + elem.tagName());
-            }
-         }
-      }
+	@Override
+	public void init(final Trace trace, final Map<String, Parameter> driverParams, final IPublisher publisher) throws Exception {
+		this.trace = trace;
 
-      for (IPublisherLoggerStrategy.LogField logField : this.logFieldPositionMap.keySet()) {
-         switch (logField) {
-            case RECORDNUMBER:
-               values[this.logFieldPositionMap.get(logField)] = Integer.toString(recordNumber);
-               break;
-            case LOGSTATUS:
-               StatusLevel level = xdsStatusElement.getLevel();
-               if (level == null) {
-                  values[this.logFieldPositionMap.get(logField)] = "";
-               } else {
-                  values[this.logFieldPositionMap.get(logField)] = level.toString();
-               }
-               break;
-            case LOGMESSAGE:
-               values[this.logFieldPositionMap.get(logField)] = xdsStatusElement.extractText();
-               break;
-            case LOGEVENTID:
-               values[this.logFieldPositionMap.get(logField)] = xdsStatusElement.getEventID();
-         }
-      }
+		trace.trace("Initialization.", TraceLevel.TRACE);
+		encoding = getStringValueFor(Parameters.CSV_FILE_WRITE_ENCODING,driverParams);//.get(CSV_FILE_WRITE_ENCODING).toString();
+		writeHeader = getBoolValueFor(Parameters.CSV_FILE_WRITE_HEADER,driverParams);//.get(CSV_FILE_WRITE_HEADER).toBoolean().booleanValue();
 
-      return values;
-   }
+		flushEvryLine = getBoolValueFor(Parameters.CSV_FILE_WRITE_FLSUH,driverParams);//.get(CSV_FILE_WRITE_FLSUH).toBoolean().booleanValue();
 
-   @Override
-   public <E extends Enum<?> & AbstractStrategy.IStrategyParameters> Class<E> getParametersEnum() {
-      return (Class<E>)PublisherCSVLogger.Parameters.class;
-   }
+		//Tabs and spaces in the driver config are removed by Designer, so we need to use a special 'encoding' for the tab character.
+		final String strSeperator = getStringValueFor(Parameters.CSV_FILE_WRITE_SEPERATOR,driverParams);//.get(CSV_FILE_WRITE_SEPERATOR).toString();
+		if ("{tab}".equalsIgnoreCase(strSeperator)){
+			seperator='\t';
+		}else if ("{space}".equalsIgnoreCase(strSeperator)){
+			seperator=' ';
+		}else if ((strSeperator != null) && !"".equals(strSeperator)){
+			seperator = strSeperator.charAt(0);//This is a required field, so we should have at least one character
+		} else {
+			throw new XDSParameterException("Invalid parameter value for seperator:"+strSeperator);
+		}
 
-   private enum Parameters implements AbstractStrategy.IStrategyParameters {
-      CSV_FILE_WRITE_HEADER {
-         @Override
-         public String getParameterName() {
-            return "csvLogger_WriteHeader";
-         }
+		if ("".equals(encoding) || (encoding==null)){
+			encoding=Util.getSystemDefaultEncoding();
+			trace.trace("No encoding given. Using system default of "+encoding, TraceLevel.ERROR_WARN);
+		}
+		//schema = GenericFileDriverShim.getSchemaAsArray(driverParams);
+		trace.trace("Initialization completed:", TraceLevel.TRACE);
+		trace.trace(" Encoding:"+encoding, TraceLevel.TRACE);
+		trace.trace(" WriteHeader:"+writeHeader, TraceLevel.TRACE);
+		trace.trace(" FlushEvryLine:"+flushEvryLine, TraceLevel.TRACE);
+		trace.trace(" Seperator:"+seperator, TraceLevel.TRACE);
+	}
 
-         @Override
-         public String getDefaultValue() {
-            return "true";
-         }
 
-         @Override
-         public DataType getDataType() {
-            return DataType.BOOLEAN;
-         }
-      },
-      CSV_FILE_WRITE_SEPERATOR {
-         @Override
-         public String getParameterName() {
-            return "csvLogger_Seperator";
-         }
+	/**
+	 * Escape the value in a csv file. Assumed seperator is ;
+	 * @param input
+	 * @return
+	 */
+	private String escapeCsv(final String input){
+		if (input==null) {
+			return "";
+		}
+		//if it contains a double quote: escape with double quote
+		String temp = input.replaceAll("\"","\"\"");
+		//if it contains a double quote, the seperator or newline: surround with double quote
+		if ((temp.indexOf('"')>=0) | (temp.indexOf('\n')>=0) | (temp.indexOf(seperator)>=0)) {
+			temp = "\""+temp+"\"";
+		}
+		return temp;
+	}
 
-         @Override
-         public String getDefaultValue() {
-            return ";";
-         }
+	private void writeLine(final String[] values) throws IOException{
+		for (int i = 0; i < values.length; i++) {
+			if (i>0) {
+				bos.write(seperator);
+			}
+			final String string = values[i];
+			bos.write(escapeCsv(string));
+		}
+		bos.newLine();
+		if (flushEvryLine) {
+			bos.flush();
+		}
+	}
 
-         @Override
-         public DataType getDataType() {
-            return DataType.STRING;
-         }
-      },
-      CSV_FILE_WRITE_ENCODING {
-         @Override
-         public String getParameterName() {
-            return "csvLogger_ForcedEncoding";
-         }
 
-         @Override
-         public String getDefaultValue() {
-            return "UTF-8";
-         }
+	@Override
+	public void openFile(final File f, final String[] schema, final EnumMap<LogField, String> logFieldSchemaMap) throws WriteException {
+		trace.trace(" Open LogFile "+f.getName(), TraceLevel.TRACE);
+		trace.trace(" schema map"+logFieldSchemaMap, TraceLevel.TRACE);
+		this.schema = schema;
+		this.logFieldPositionMap = new EnumMap<IPublisherLoggerStrategy.LogField, Integer>(IPublisherLoggerStrategy.LogField.class);
+		try {
+			final FileOutputStream fos = new FileOutputStream(f);
+			final OutputStreamWriter osw = new OutputStreamWriter(fos, encoding);
+			bos = new BufferedWriter(osw);
+			theFile = f;
+			//Append the log schema fields at the end
+			final String[] extendedSchema = new String[schema.length+logFieldSchemaMap.size()];
+			System.arraycopy(schema, 0, extendedSchema, 0, schema.length);
+			final Set<LogField> keys = logFieldSchemaMap.keySet();
+			int index = schema.length;
+			for (LogField logField : keys) {
+				extendedSchema[index] = logFieldSchemaMap.get(logField);
+				logFieldPositionMap.put(logField, index);
+				trace.trace("Adding "+logField+" at position "+index, TraceLevel.TRACE);
+				index++;
+			}
+			if (writeHeader){
+				writeLine(extendedSchema);
+			}
+		} catch (final Exception e) {
+			Util.printStackTrace(trace,e);
+			throw new WriteException(e);
+		}
+		trace.trace(" OpenFile completed.", TraceLevel.TRACE);
+		trace.trace("  Logfields:" + logFieldPositionMap, TraceLevel.TRACE);
+	}
 
-         @Override
-         public DataType getDataType() {
-            return DataType.STRING;
-         }
-      },
-      CSV_FILE_WRITE_FLSUH {
-         @Override
-         public String getParameterName() {
-            return "csvLogger_FlushMethod";
-         }
+	@Override
+	public File close() throws WriteException {
+		trace.trace(" Closing file.", TraceLevel.TRACE);
+		try {
+			bos.close();
+			return theFile;
+		} catch (final IOException e) {
+			Util.printStackTrace(trace,e);
+			throw new WriteException(e);
+		}finally{
+			trace.trace(" Closing file completed.", TraceLevel.TRACE);			
+		}
+	}
 
-         @Override
-         public String getDefaultValue() {
-            return "false";
-         }
+	@Override
+	public void logCommand(final int recordNumber, final Map<String,String> thisRecord, final XDSStatusElement xdsStatusElement) throws WriteException {
+		String[] values = new String[schema.length + logFieldPositionMap.size()];
+		for (int i = 0; i < schema.length; i++) {
+			final String fieldName = schema[i];
+			values[i] = thisRecord.get(fieldName);
+		}
 
-         @Override
-         public DataType getDataType() {
-            return DataType.BOOLEAN;
-         }
-      };
+		//If we have a statusElement, log the details as well
+		if (xdsStatusElement != null){
+			values = appendStatusFields(recordNumber, xdsStatusElement, values);
+		}
+		try {
+			writeLine(values);
+			if (flushEvryLine) {
+				bos.flush();
+			}
+		} catch (final IOException e) {
+			Util.printStackTrace(trace,e);
+			throw new WriteException(e);
+		}
+	}
 
-      Parameters() {
-      }
 
-      @Override
-      public abstract String getParameterName();
+	@SuppressWarnings("rawtypes")
+	private String[] appendStatusFields(final int recordNumber, final XDSStatusElement xdsStatusElement, final String[] values) {
+		final List children = xdsStatusElement.childElements();
+		trace.trace("status children: "+children);
+		if (children != null){
+			for (final Object object : children) {
+				if (object instanceof ElementImpl){
+					final ElementImpl elem = (ElementImpl)object;
+					trace.trace("status child: "+elem.localName());
+					trace.trace("status child: "+elem.tagName());
+				}
+			}
+		}
 
-      @Override
-      public abstract String getDefaultValue();
+		final Set<LogField> schemaPositions = logFieldPositionMap.keySet();
+		for (LogField logField : schemaPositions) {
+			switch (logField) {
+			case LOGMESSAGE:
+				values[logFieldPositionMap.get(logField)] = xdsStatusElement.extractText();
+				break;
+			case LOGSTATUS:
+				final StatusLevel level = xdsStatusElement.getLevel();
+				if (level==null) {
+					values[logFieldPositionMap.get(logField)] = "";
+				} else {
+					values[logFieldPositionMap.get(logField)] = level.toString();
+				}
+				break;
+			case RECORDNUMBER:
+				values[logFieldPositionMap.get(logField)] = Integer.toString(recordNumber);
+				break;
+			case LOGEVENTID:
+				values[logFieldPositionMap.get(logField)] = xdsStatusElement.getEventID();
+				break;				
+			}
+		}
+		return values;
+	}
 
-      @Override
-      public abstract DataType getDataType();
-
-      @Override
-      public Constraint[] getConstraints() {
-         return null;
-      }
-   }
+	@SuppressWarnings("unchecked")
+	@Override
+	public <E extends Enum<?> & IStrategyParameters> Class<E> getParametersEnum() {
+		return (Class<E>) Parameters.class;
+	}
 }

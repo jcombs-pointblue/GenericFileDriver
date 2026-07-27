@@ -1,38 +1,53 @@
-# Generic File Driver (Java 11)
+# Generic File Driver (Java 11 fork)
 
-NetIQ Identity Manager **Generic File Driver** shim (`info.vancauwenberge.filedriver`), ported to **Java 11** with **no intentional functional changes**.
+NetIQ Identity Manager **Generic File Driver** shim by Stefaan Van Cauwenberge, maintained here with a **Java 11** toolchain.
 
-| Item | Value |
-|------|--------|
-| Original binary | `GenFileDriver_1_2/GenFileDriverShim_1.2.jar` (1.2, Java 6 build) |
-| Entry class | `info.vancauwenberge.filedriver.shim.driver.GenericFileDriverShim` |
-| Source | Decompiled Vineflower sources under `src/main/java` |
-| Target bytecode | Java **11** (`--release 11`) |
+## Provenance
 
-## Java 11 changes (compatibility only)
+| | |
+|--|--|
+| **Upstream (authoritative source)** | [scauwe/Generic-File-Driver-for-IDM](https://github.com/scauwe/Generic-File-Driver-for-IDM) |
+| **License** | [MPL-2.0](LICENSE) |
+| **Upstream tag aligned** | `1.2` (`fea0769` / release 1.2 lineage) |
+| **This fork** | [jcombs-pointblue/GenericFileDriver](https://github.com/jcombs-pointblue/GenericFileDriver) (private) |
 
-1. **`Class.newInstance()` → `getDeclaredConstructor().newInstance()`** (4 call sites: strategy loading + query reader clone). Same reflective instantiation; required after `Class.newInstance()` deprecation/removal path.
-2. **Toolchain** set to `--release 11` via Maven.
-3. **`SysoutTrace`** restored (used only by `ImageFileReader.main` test harness).
-4. **Decompile cleanups required to compile on Java 11** (behavior-preserving):
-   - raw `List` for-each loops cast to XDS element types (API returns raw lists)
-   - switch-case duplicate local variable rename
-   - POI `getCellNum()` → `getColumnIndex()` (same column index; POI 3.x API)
-   - `ShutdownHook(null)` → `ShutdownHook()` (synthetic decompiler ctor)
+Git remote `upstream` tracks the public author repository. Product documentation: [vancauwenberge.info](https://vancauwenberge.info/).
 
-No publisher/subscriber behavior, strategy contracts, or configuration parameters were intentionally altered.
+Original Cool Solutions / NetIQ community releases are historical binaries; **use the GitHub sources as the code base**, not decompiled JARs.
 
-Build product: `target/genfile-driver-shim-1.2.0-java11.jar` (class major version **55** = Java 11).
+## What this fork changes
+
+**Intent: Java 11 only — no functional driver behavior changes.**
+
+| Change | Why |
+|--------|-----|
+| Maven project, `--release 11` | Modern build (upstream is Eclipse / Java 6 target) |
+| `Class.newInstance()` → `getDeclaredConstructor().newInstance()` | Java 9+ deprecation; same reflective instantiation |
+| POI `getCellNum()` → `getColumnIndex()` | Compatible with POI 3.17 used at compile time |
+| `TraceInterface.trace(int,int,String)` on test helpers | Match current DirXML API |
+| `SysoutTrace` available on main compile path | Upstream kept it under `test/`; `ImageFileReader.main` references it |
+
+## Layout
+
+```text
+src/main/java/     # Shim sources (from upstream + Java 11 patches)
+src/test/java/     # Upstream unit tests
+package/           # Designer packages (from upstream)
+site/              # Upstream site materials
+GenFileDriver_1_2/ # Reference binary distribution (1.2 jar + packages + PDF)
+pom.xml
+DRIVER_DOCUMENTATION.md   # Operational analysis notes for this fork
+UPSTREAM_README.md        # Copy of upstream README
+LICENSE                   # MPL-2.0 (from upstream)
+```
 
 ## Build
 
 ### Prerequisites
 
-- JDK 11+ (build uses `--release 11`; JDK 11 recommended for parity)
+- JDK 11+
 - Maven 3.6+
-- NetIQ DirXML API jars linked under `lib/provided/` (see below)
-
-### Provide IDM API jars
+- NetIQ DirXML API jars under `lib/provided/` (gitignored)
 
 ```text
 lib/provided/
@@ -40,54 +55,29 @@ lib/provided/
   dirxml_misc.jar
   nxsl.jar
   xp.jar
-  XDS.jar               # XDS model (Parameter, EnumConstraint, …)
+  XDS.jar
   CommonDriverShim.jar
-  js.jar                # Novell Rhino (com.novell.soa.script.mozilla.javascript)
-  quartz-2.2.1.jar      # optional; for cron file close
-  slf4j-api-1.7.5.jar   # optional; with Quartz
+  js.jar                 # Novell Rhino
+  quartz-2.2.1.jar       # optional
+  slf4j-api-1.7.5.jar    # optional
 ```
-
-Example (paths vary by machine):
 
 ```bash
-mkdir -p lib/provided
-IDM=/path/to/idm/jars
-ln -sf "$IDM/dirxml.jar" "$IDM/dirxml_misc.jar" "$IDM/nxsl.jar" \
-      "$IDM/js.jar" "$IDM/CommonDriverShim.jar" lib/provided/
-ln -sf "$IDM/XDS.jar" lib/provided/   # or from IDM Driver Dependencies pack
-ln -sf GenFileDriver_1_2/lib/quartz-2.2.1.jar GenFileDriver_1_2/lib/slf4j-api-1.7.5.jar lib/provided/
+export JAVA_HOME=$(/usr/libexec/java_home -v 11)   # macOS
+mvn clean package -DskipTests
+# artifact: target/genfile-driver-shim-1.2.0-java11.jar  (class major 55)
 ```
 
-Override:
+Upstream tests need JUnit 4 + Mockito (declared in `pom.xml`). Many tests assume IDM mocks/environment; use `-DskipTests` for a production jar, or `mvn test` when filling out `lib/provided` fully.
+
+## Syncing with upstream
 
 ```bash
-mvn -Didm.lib.dir=/path/to/idm/jars package
+git fetch upstream
+git log --oneline HEAD..upstream/master   # review
+# merge or cherry-pick as appropriate, re-apply Java 11 patches if needed
 ```
 
-### Compile & package
+## Deploy
 
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 11)
-mvn -q clean package
-```
-
-Output: `target/genfile-driver-shim-1.2.0-java11.jar`
-
-### Deploy
-
-Copy the JAR to the eDirectory DirXML classes directory (or remote loader), same as the original shim. Keep optional POI/Quartz/SLF4J jars on the classpath when those features are used.
-
-## Layout
-
-```text
-src/main/java/     # Driver sources (Java 11)
-src/stubs/java/    # Compile-only Novell Rhino stubs (not packaged)
-decompiled/        # Original decompile reference (vineflower)
-GenFileDriver_1_2/ # Original distribution
-DRIVER_DOCUMENTATION.md
-pom.xml
-```
-
-## License
-
-MPL-2.0 (original Generic File Driver by Stefaan Van Cauwenberge).
+Same as original: place the shim JAR on the eDirectory DirXML classes path or remote loader; add POI/Quartz/SLF4J when those features are used.
