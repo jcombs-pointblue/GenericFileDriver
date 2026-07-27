@@ -1,5 +1,10 @@
 # Generic File Driver
 
+> **Branch `release/2.x` — version line 2.x**  
+> Functional modifications and enhancements. Do not cut 1.x releases from this branch.  
+> Baseline for 1.x: `master` (latest `v1.3.0`).
+
+
 NetIQ Identity Manager **Generic File Driver** shim by Stefaan Van Cauwenberge. This repository maintains modern builds and a separate line for functional enhancements.
 
 ## Provenance

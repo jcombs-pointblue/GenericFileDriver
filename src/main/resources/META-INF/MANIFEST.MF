@@ -1,6 +1,5 @@
 Manifest-Version: 1.0
 Implementation-Vendor: VanCauwenberge.info
 Implementation-Title: Generic File Driver
-Implementation-Version: 1.3.0
+Implementation-Version: 2.0.0-SNAPSHOT
 Created-By: Java 11
-
