@@ -40,8 +40,13 @@ public class OutputFileSessionTest {
         session.shutdown();
         List<Path> files = Files.list(dest).sorted().collect(Collectors.toList());
         assertEquals(2, files.size());
-        List<String> first = Files.readAllLines(files.get(0));
-        assertTrue(first.get(0).startsWith("cn"));
-        assertEquals(3, first.size()); // header + 2
+        // One file has header+2 rows (first roll); the other header+1 (remainder)
+        int totalDataLines = 0;
+        for (Path f : files) {
+            List<String> lines = Files.readAllLines(f);
+            assertTrue(lines.get(0).startsWith("cn"));
+            totalDataLines += lines.size() - 1;
+        }
+        assertEquals(3, totalDataLines);
     }
 }
