@@ -9,6 +9,7 @@ NetIQ Identity Manager **Generic File Driver** shim by Stefaan Van Cauwenberge, 
 | **Upstream (authoritative source)** | [scauwe/Generic-File-Driver-for-IDM](https://github.com/scauwe/Generic-File-Driver-for-IDM) |
 | **License** | [MPL-2.0](LICENSE) |
 | **Upstream tag aligned** | `1.2` (`fea0769` / release 1.2 lineage) |
+| **This fork release** | **1.3.0** (Java 11 modernization of upstream 1.2) |
 | **This fork** | [jcombs-pointblue/GenericFileDriver](https://github.com/jcombs-pointblue/GenericFileDriver) (private) |
 
 Git remote `upstream` tracks the public author repository. Product documentation: [vancauwenberge.info](https://vancauwenberge.info/).
@@ -65,7 +66,7 @@ lib/provided/
 ```bash
 export JAVA_HOME=$(/usr/libexec/java_home -v 11)   # macOS
 mvn clean package -DskipTests
-# artifact: target/genfile-driver-shim-1.2.0-java11.jar  (class major 55)
+# artifact: target/genfile-driver-shim-1.3.0.jar  (class major 55)
 ```
 
 Upstream tests need JUnit 4 + Mockito (declared in `pom.xml`). Many tests assume IDM mocks/environment; use `-DskipTests` for a production jar, or `mvn test` when filling out `lib/provided` fully.
