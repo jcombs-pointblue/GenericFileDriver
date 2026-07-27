@@ -683,9 +683,7 @@ info.vancauwenberge.filedriver.filepostprocess.ExternalExec
 
 ---
 
----
-
-## 18. Troubleshooting: publisher / “modified files” (verified against MIT PhotoImport traces)
+## 18. Troubleshooting: publisher and “modified” files
 
 ### 18.1 Design fact
 
@@ -693,7 +691,9 @@ The publisher is a **drop-folder processor**, not an mtime watcher.
 
 1. `RegExpFileLocator` lists names in `regExp-sourceFolder` that match the regex.
 2. Each accepted file is **moved** into `pub_workDir/<timestamp>/` and then read.
-3. Reprocessing the same logical photo requires a **new drop** into the source folder (same or new filename).
+3. Reprocessing the same logical object requires a **new drop** into the source folder (same or new filename).
+
+There is no “reprocess when content of a stable path changes in place” mode while files are moved on accept.
 
 ### 18.2 Code path that *can* skip files: exclusive lock in `RegExpFileLocator`
 
@@ -704,47 +704,38 @@ channel.tryLock();
 // tryLock()==null or FileNotFoundException → "File is locked, ignored"
 ```
 
-Trace marker: **`File is locked, ignored:`** (level 2).
+Trace marker: **`File is locked, ignored:`** (level 2). On NFS this can be unreliable; on local disk it usually means the writer still holds the file (or permissions block `"rw"` open).
 
-### 18.3 MIT PhotoImport traces — theory check (July 2026 logs)
+### 18.3 Observed field patterns (production traces)
 
-Location analyzed: client photo driver traces (`photoImport.trace` … `_9`).
+In real deployments with image drop folders and regex `(?i).*\.jpg`:
 
-| Hypothesis | Evidence in traces | Verdict |
-|------------|--------------------|---------|
-| NFS `tryLock` skips modified files | **0** hits for `File is locked` across **all** rotated logs (~1 GB) | **Refuted for this environment** |
-| Move failures on NFS | **0** `Move failed` / `failed to delete` / `Non-atomic move` | **Not observed** |
-| Drop path is NFS | Config: `regExp-sourceFolder=/var/tmp/photoImport/in`, work=`/var/tmp/GenFileDriver/photowork` | Driver sees **local `/var/tmp`**, not an NFS path |
-| Regex rejects non-JPG | Pattern `(?i).*\.jpg`; e.g. `50005912.png` → **40×** `File does not match regexp, ignored` over ~3 minutes | **Confirmed** |
-| Re-drop / content change not processed | Same name `50005912.jpg` processed **3×** (14:01, 14:05, 14:09); sizes **1915040 → 1915040 → 2407625**; each `processFile: status == 'success'`; XDS `<modify class-name="User">`; user resolve `workforceID=50005912` → `\LLVAULT\MITLL\MA14597` | **Refuted** — modified JPG **is** picked up when re-landed as `.jpg` |
-| New files work | Daily ~07:00 batches of new `*.jpg` all move + process with success | **Confirmed** |
+| Observation | Implication |
+|-------------|-------------|
+| Zero `File is locked` lines over large log sets | Lock/NFS skip was not the failure mode in those environments |
+| Non-matching extensions (e.g. `.png`) ignored every poll | Configure `regExp-regExp` (and policies) for all allowed extensions |
+| Same basename re-dropped after move, including different file sizes | Shim reprocessed successfully — **re-drop works** |
+| Source/work dirs under local paths (e.g. `/var/tmp/...`) | Staging to the drop folder is outside the shim; if files never land in `regExp-sourceFolder`, the driver never sees them |
 
-**Conclusion for PhotoImport:** the lock/NFS theory does **not** explain the reported symptom. When a qualifying `.jpg` appears (including a **changed** same-name file), the shim moves it, reads it, emits **modify**, and policies complete successfully.
-
-What the traces **do** show as a real skip path:
-
-1. **Extension filter** — only `(?i).*\.jpg`. PNG (and any other extension) is listed every poll and ignored.
-2. **Policy name parsing** assumes `.jpg`: `replace-all("\.jpg","", fileName)` → `workforceID`. A `.jpeg`/`.png` name would also break association even if the regex were widened.
-3. **If “modified photos on NFS” never appear under `/var/tmp/photoImport/in`**, the driver never sees them. That is **upstream of the shim** (copy/rsync/job that feeds the drop folder). Traces only list files once they exist in that local path.
-
-### 18.4 Trace markers to use
+### 18.4 Trace markers
 
 | Trace text | Meaning |
 |------------|---------|
-| `File matches regexp:…` | Name passed regex (lock probe also succeeded if you then see process) |
-| `File is locked, ignored:…` | Lock/`rw` open failed — **not seen on MIT PhotoImport** |
-| `File does not match regexp, ignored:…` | Extension/name not matching `regExp-regExp` — **seen for `.png`** |
+| `File matches regexp:…` | Name passed regex (and lock probe succeeded if processing follows) |
+| `File is locked, ignored:…` | Lock / `"rw"` open failed |
+| `File does not match regexp, ignored:…` | Extension/name not matching `regExp-regExp` |
 | `File to process:` / `Moving file from` / `processFile: start` | Accepted into publisher pipeline |
 | `processFile: status == 'success'` | Engine returned success for that record |
+| `poll - Move failed!` | Accepted by locator, move into work dir failed |
 
-### 18.5 Practical guidance for this photo driver
+### 18.5 Practical guidance
 
-1. Land **only** `*.jpg` (case-insensitive) in `/var/tmp/photoImport/in`.
-2. For photo updates: **re-drop** the file into that folder after the previous run moved it away (traces prove same name + new bytes works).
-3. If source of truth is NFS: fix the **staging job** so updates are copied/renamed into `/var/tmp/photoImport/in`, not only first-time creates.
-4. Optionally widen regex + policy strip for other extensions if required (`(?i).*\.(jpg|jpeg|png)` and matching strip rules).
-5. Keep the lock-on-NFS theory in reserve for deployments where source **is** an NFS mount and traces show `File is locked, ignored`.
+1. Align drop filenames with `regExp-regExp` (and any policy that strips extensions for association keys).
+2. For updates: **re-drop** into the source folder after the previous file was moved away (unique names preferred).
+3. If content is authored on NFS or another share, ensure the **staging job** copies/renames completed files into `regExp-sourceFolder`.
+4. Prefer local disk for source and work dirs when possible; if on NFS and you see `File is locked`, investigate lockd/`nolock` and write permissions.
+5. Behavior changes (in-place watch, move-after-success, etc.) belong on the **2.x** release line (`release/2.x`), not 1.x.
 
 ---
 
-*Documentation generated from CFR/Vineflower decompilation of `GenFileDriverShim_1.2.jar`, extracted package XML, and the bundled PDF.*
+*Operational notes derived from shim sources (upstream 1.2 lineage), configuration analysis, and production driver traces.*
